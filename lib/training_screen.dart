@@ -371,21 +371,31 @@ class _TrainingScreenState extends State<TrainingScreen> {
       final templateId = await db.insertTemplate(name);
 
       // Obtener los IDs correctos de los ejercicios
-      final categoryIds = exercisesToSave.map<int>((ex) {
-        // Prioridad 1: Usar db_category_id si existe
-        if (ex['db_category_id'] != null) {
-          return ex['db_category_id'] as int;
+      final actualDb = await db.database;
+      final List<int> categoryIds = [];
+      for (final ex in exercisesToSave) {
+        final dynamic rawId = ex['db_category_id'] ?? ex['id'];
+        if (rawId is int) {
+          categoryIds.add(rawId);
+          continue;
         }
-        // Prioridad 2: Usar id si existe
-        else if (ex['id'] != null) {
-          return ex['id'] as int;
+
+        final String? name = ex['name']?.toString();
+        if (name != null && name.isNotEmpty) {
+          final rows = await actualDb.query(
+            'categories',
+            columns: ['id'],
+            where: 'name = ?',
+            whereArgs: [name],
+            limit: 1,
+          );
+          if (rows.isNotEmpty) {
+            categoryIds.add(rows.first['id'] as int);
+          } else {
+            debugPrint("Advertencia: Ejercicio sin ID no encontrado en categories: $name");
+          }
         }
-        // Prioridad 3: Si no hay ID, buscar por nombre
-        else {
-          debugPrint("Advertencia: Ejercicio sin ID, buscando por nombre: ${ex['name']}");
-          return -1; // Marcador temporal, se manejará después
-        }
-      }).where((id) => id != -1).toList();
+      }
 
       if (categoryIds.isEmpty) {
         throw Exception("No se pudieron obtener IDs válidos para los ejercicios");
@@ -2244,17 +2254,6 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
     bool hasBlockingErrors = false;
     int currentSeriesCount = int.tryParse(seriesController.text.trim()) ?? 0;
 
-    if (seriesCountFromInput > 4) { // Límite que quieres restaurar
-      seriesWarningText = l10n.training_set_recommend;
-      seriesCountFromInput = 4; // Limitar a 4 campos
-    } else if (seriesCountFromInput < 0) {
-      seriesWarningText = l10n.training_set_error;
-      seriesCountFromInput = 0; // No mostrar campos si es inválido
-    } else {
-      seriesWarningText =
-      ""; // Limpiar advertencia para casos válidos (0 a 4 series)
-    }
-
     if (currentSeriesCount > 0) {
       for (int i = 0; i < repControllers.length; i++) {
         String repVal = repControllers[i].text.trim();
@@ -2271,11 +2270,13 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
             setState(() => repWarnings[i] = "Máx. 99");
             hasBlockingErrors = true;
           } else {
-            // Limpia advertencias si el valor es válido
-            if (repWarnings[i] == l10n.calculator_required ||
+            // Limpia advertencias si el valor es válido y no corresponde a un error bloqueante
+            final bool isBlockingWarning =
+                repWarnings[i] == l10n.calculator_required ||
                 repWarnings[i] == l10n.training_set_invalid ||
                 repWarnings[i] == "Mín. 1" ||
-                repWarnings[i] == "Máx. 99") {} else {
+                repWarnings[i] == "Máx. 99";
+            if (!isBlockingWarning) {
               setState(() => repWarnings[i] = "");
             }
           }
@@ -2340,14 +2341,6 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
 
     widget.onDataUpdated(_currentExerciseDataLog);
     Navigator.pop(context);
-  }
-
-  double _calculate1RM(double weight, int reps) {
-    if (reps <= 0) return 0;
-    if (reps == 1) return weight;
-    // Usamos la fórmula de O'Conner para una estimación más conservadora.
-    // 1RM = Peso * (1 + 0.025 * Repeticiones)
-    return weight * (1 + (0.025 * reps));
   }
 
 // Widget que construye el gráfico
@@ -2954,6 +2947,29 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
   }
 
 
+  /// Builds a metric toggle button for the exercise history chart.
+  Widget _buildChartMetricButton({
+    required ChartMetric metric,
+    required String label,
+    required ButtonStyle activeStyle,
+    required ButtonStyle inactiveStyle,
+  }) {
+    final bool isSelected = _currentMetric == metric;
+    return Expanded(
+      child: isSelected
+          ? ElevatedButton(
+              onPressed: null,
+              style: activeStyle,
+              child: Text(label),
+            )
+          : OutlinedButton(
+              onPressed: () => setState(() => _currentMetric = metric),
+              style: inactiveStyle,
+              child: Text(label),
+            ),
+    );
+  }
+
   Widget _buildHistoryTab({required String exerciseNameToQuery}) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
@@ -2961,6 +2977,8 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
     final activeButtonStyle = ElevatedButton.styleFrom(
       backgroundColor: theme.primaryColor,
       foregroundColor: Colors.black,
+      disabledBackgroundColor: theme.primaryColor,
+      disabledForegroundColor: Colors.black,
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       textStyle: const TextStyle(fontWeight: FontWeight.bold),
@@ -3006,32 +3024,18 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
                 const SizedBox(height: 20),
                 Row(
                   children: [
-                    Expanded(
-                      child: _currentMetric == ChartMetric.weight
-                          ? ElevatedButton(
-                        onPressed: () {},
-                        style: activeButtonStyle,
-                        child: Text(l10n.weight),
-                      )
-                          : OutlinedButton(
-                        onPressed: () => setState(() => _currentMetric = ChartMetric.weight),
-                        style: inactiveButtonStyle,
-                        child: Text(l10n.weight),
-                      ),
+                    _buildChartMetricButton(
+                      metric: ChartMetric.weight,
+                      label: l10n.weight,
+                      activeStyle: activeButtonStyle,
+                      inactiveStyle: inactiveButtonStyle,
                     ),
                     const SizedBox(width: 16),
-                    Expanded(
-                      child: _currentMetric == ChartMetric.reps
-                          ? ElevatedButton(
-                        onPressed: () {},
-                        style: activeButtonStyle,
-                        child: Text(l10n.repetitions),
-                      )
-                          : OutlinedButton(
-                        onPressed: () => setState(() => _currentMetric = ChartMetric.reps),
-                        style: inactiveButtonStyle,
-                        child: Text(l10n.repetitions),
-                      ),
+                    _buildChartMetricButton(
+                      metric: ChartMetric.reps,
+                      label: l10n.repetitions,
+                      activeStyle: activeButtonStyle,
+                      inactiveStyle: inactiveButtonStyle,
                     ),
                   ],
                 ),

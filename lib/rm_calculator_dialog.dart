@@ -79,15 +79,14 @@ class _RMCalculatorDialogState extends State<RMCalculatorDialog> {
     }
 
     List<Map<String, String>> tableData = [];
-    // RMs a mostrar, basados en la imagen de ejemplo
+    // RMs a mostrar en la cuadrícula (3 filas de 4 columnas)
     List<int> rMsToDisplayInGrid  = [
-      1, 2, 3, 4,    // Fila 1
-      5, 6, 7, 8,    // Fila 2 (5RM añadido)
-      9, 10, 11, 12 // Fila 3 (placeholder para 9RM en la primera columna)
+      1, 2, 3, 4,
+      5, 6, 7, 8,
+      9, 10, 11, 12,
     ];
 
-    for (int x_val in rMsToDisplayInGrid) { // x_val ahora es int, no int?
-      // Ya no necesitamos la condición 'if (x_val == null)'
+    for (int x_val in rMsToDisplayInGrid) {
       double xRMValue;
       if (x_val == 1) {
         xRMValue = oneRM;
@@ -108,6 +107,17 @@ class _RMCalculatorDialogState extends State<RMCalculatorDialog> {
         _rmTableData = tableData;
       });
     }
+  }
+
+  /// Builds a single 4-column row of RM estimates.
+  Widget _buildRMRow(List<Map<String, String>> rowData, Color primaryColor) {
+    return Row(
+      children: rowData.map((data) {
+        return Expanded(
+          child: _buildRMCell(data['rm']!, data['value']!, primaryColor),
+        );
+      }).toList(),
+    );
   }
 
   Widget _buildRMCell(String rmLabel, String value, Color primaryColor) {
@@ -234,40 +244,11 @@ class _RMCalculatorDialogState extends State<RMCalculatorDialog> {
               if (_calculated1RM != null && _rmTableData.length == 12)
                 Column(
                   children: [
-                    // Fila 1 (1RM, 2RM, 3RM, 4RM)
-                    Row(
-                      children: _rmTableData.sublist(0, 4).map((data) {
-                        return Expanded(
-                          child: data['rm'] == 'placeholder'
-                              ? Container() // Celda vacía
-                              : _buildRMCell(data['rm']!, data['value']!, amarilloPrincipal),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 16), // Espacio entre filas
-
-                    // Fila 2 (Placeholder, 6RM, 7RM, 8RM)
-                    Row(
-                      children: _rmTableData.sublist(4, 8).map((data) {
-                        return Expanded(
-                          child: data['rm'] == 'placeholder'
-                              ? Container() // Celda vacía
-                              : _buildRMCell(data['rm']!, data['value']!, amarilloPrincipal),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 16), // Espacio entre filas
-
-                    // Fila 3 (Placeholder, 10RM, 11RM, 12RM)
-                    Row(
-                      children: _rmTableData.sublist(8, 12).map((data) {
-                        return Expanded(
-                          child: data['rm'] == 'placeholder'
-                              ? Container() // Celda vacía
-                              : _buildRMCell(data['rm']!, data['value']!, amarilloPrincipal),
-                        );
-                      }).toList(),
-                    ),
+                    _buildRMRow(_rmTableData.sublist(0, 4), amarilloPrincipal),
+                    const SizedBox(height: 16),
+                    _buildRMRow(_rmTableData.sublist(4, 8), amarilloPrincipal),
+                    const SizedBox(height: 16),
+                    _buildRMRow(_rmTableData.sublist(8, 12), amarilloPrincipal),
                   ],
                 )
               else if (_weightController.text.isNotEmpty && _repsController.text.isNotEmpty)

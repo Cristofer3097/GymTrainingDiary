@@ -27,11 +27,6 @@ Future<void> main() async {
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
-  static void setLocale(BuildContext context, Locale newLocale) {
-    MyAppState? state = context.findAncestorStateOfType<MyAppState>();
-    state?.setLocale(newLocale);
-  }
-
   @override
   State<MyApp> createState() => MyAppState();
 }
@@ -84,7 +79,7 @@ class MyAppState extends State<MyApp> {
     await prefs.setString(_kLanguagePreferenceKey, languageCode);
   }
 
-  // Este setLocale es el que se llama desde HomeScreen a través de MyApp.setLocale
+  // Cambia el idioma de la app y guarda la preferencia.
   void setLocale(Locale locale) {
     if (!mounted) return;
     setState(() {
@@ -370,158 +365,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class HomeView extends StatelessWidget {
-  final List<Map<String, dynamic>> templates;
-  final VoidCallback onLoadTemplates; // Callback para recargar plantillas
-
-  const HomeView({
-    Key? key,
-    required this.templates,
-    required this.onLoadTemplates,
-  }) : super(key: key);
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ElevatedButton(
-            onPressed: () async {
-              final result = await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const TrainingScreen()),
-              );
-              if (result == true) {
-                onLoadTemplates();
-              }
-            },
-            child: Text(l10n.startTraining),
-          ),
-          const SizedBox(height: 24),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(12.0),
-              decoration: BoxDecoration(
-                color: grisContenedor,
-                borderRadius: BorderRadius.circular(10.0),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    l10n.templates,
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white.withOpacity(0.9),
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: templates.isEmpty
-                        ? Center(
-                        child: Text(
-                          l10n.noTemplatesSaved,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.grey[500], fontSize: 15),
-                        ))
-                        : GridView.builder(
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          childAspectRatio: 2.2,
-                        ),
-                        itemCount: templates.length,
-                        itemBuilder: (context, index) {
-                          // ... (El código de GridView.builder se mantiene igual)
-                          final template = templates[index];
-                          final String displayTemplateName = getLocalizedTemplateName(context, template);
-                          final templateId = template['id'];
-                          final Key itemKey = ValueKey(templateId);
-                          if (templateId == null) return Container(key: itemKey);
-                          if (templateId == null) {
-                            return Card(
-                                child: Center(
-                                    child: Text(l10n.template_id,
-                                        style: TextStyle(color: Theme.of(context).colorScheme.error))));
-                          }
-
-
-
-                          return GestureDetector(
-                            onLongPress: () async {
-                              final confirm = await showDialog<bool>(
-                                context: context,
-                                builder: (ctx) => AlertDialog(
-                                  title: Text(l10n.template_question),
-                                  content: Text(l10n.template_question1(displayTemplateName)),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(ctx, false),
-                                      child: Text(l10n.cancel),
-                                    ),
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(ctx, true),
-                                      child: Text(l10n.deleteButton,
-                                          style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              if (confirm == true) {
-                                final db = DatabaseHelper.instance;
-                                await db.deleteTemplate(templateId);
-                                onLoadTemplates();
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(l10n.templateDeletedSuccessMessage(displayTemplateName)),
-                                      backgroundColor: Theme.of(context).cardTheme.color,
-                                      behavior: SnackBarBehavior.floating,
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                            child: ElevatedButton(
-                              onPressed: () async {
-                                final db = DatabaseHelper.instance;
-                                final exercises = await db.getTemplateExercises(templateId);
-
-                                final dynamic dialogResult = await showDialog(
-                                  context: context,
-                                  builder: (BuildContext dialogContext) {
-                                    return TemplatePreviewDialog(
-                                      templateId: templateId,
-                                      templateName: displayTemplateName,
-                                      exercises: exercises,
-                                    );
-                                  },
-                                );
-                                if (dialogResult == true && context.mounted) {
-                                  onLoadTemplates();
-                                }
-                              },
-                              child: Text(displayTemplateName, textAlign: TextAlign.center),
-                            ),
-                          );
-                        }),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class TemplatePreviewDialog extends StatefulWidget {
   final int templateId; //
   final String templateName; //
@@ -680,68 +523,6 @@ class _TemplatePreviewDialogState extends State<TemplatePreviewDialog> {
             if (Navigator.of(context).canPop()) {
               Navigator.of(context).pop(trainingScreenResult);
             }
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class SelectTemplateToDeleteDialog extends StatelessWidget {
-  final List<Map<String, dynamic>> templates; //
-
-  const SelectTemplateToDeleteDialog({
-    Key? key, //
-    required this.templates, //
-  }) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return AlertDialog( // Aplicará DialogTheme
-      title: Text(l10n.template_delete
-      ), //
-      content: Container( //
-        width: double.maxFinite, //
-        child: templates.isEmpty
-            ? Center( //
-            child: Padding( //
-              padding: EdgeInsets.all(8.0), //
-              child: Text(l10n.template_donthave), //
-            ))
-            : ListView.builder( //
-          shrinkWrap: true, //
-          itemCount: templates.length, //
-          itemBuilder: (BuildContext context, int index) {
-            final template = templates[index]; //
-            final String templateName = template['name']?.toString() ?? 'Plantilla'; //
-            final int templateId = template['id']; //
-
-            return ListTile( // Aplicará ListTileTheme
-              title: Text(templateName), //
-              onTap: () async { //
-                final bool? confirmedDelete = await showDialog<bool>(
-                  context: context,
-                  builder: (BuildContext confirmDialogContext) {
-                    return ConfirmDeleteDialog( //
-                      templateId: templateId, //
-                      templateName: templateName, //
-                    );
-                  },
-                );
-                if (confirmedDelete == true) { //
-                  Navigator.of(context).pop(true); //
-                }
-              },
-            );
-          },
-        ),
-      ),
-      actions: <Widget>[
-        TextButton( // Aplicará TextButtonTheme
-          child: Text(l10n.cancel), //
-          onPressed: () { //
-            Navigator.of(context).pop(false); //
           },
         ),
       ],

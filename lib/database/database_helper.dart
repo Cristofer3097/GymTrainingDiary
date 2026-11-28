@@ -29,7 +29,6 @@ class DatabaseHelper {
       path,
       version: 1,
       onCreate: _createDB,
-      onUpgrade: _upgradeDB,
     );
     await _syncPredefinedExercises(db);
     return db;
@@ -139,13 +138,6 @@ class DatabaseHelper {
     print("Base de datos creada y datos predefinidos sincronizados.");
   }
 
-  Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
-    print("Ejecutando _upgradeDB de v$oldVersion a v$newVersion.");
-
-
-  }
-
-
   Future<void> _synchronizePredefinedData(Database db) async {
     print("Iniciando sincronización de datos predefinidos...");
     var exerciseBatch = db.batch();
@@ -190,7 +182,6 @@ class DatabaseHelper {
 
     await exerciseBatch.commit(noResult: true);
     print("Sincronización de Ejercicios completada.");
-    var templateBatch = db.batch();
     // 2. Sincronizar Plantillas
     for (final templateData in predefinedTemplatesData) {
       String templateKey = templateData['templateKey'] as String;
@@ -240,8 +231,8 @@ class DatabaseHelper {
 
       // Si tenemos un ID válido, sincronizamos sus ejercicios
       if (templateId > 0) {
-        // Borramos las asociaciones viejas para asegurar una lista limpia
-        templateBatch.delete('template_exercises', where: 'template_id = ?',
+        // Borramos las asociaciones viejas en el mismo batch antes de reinsertarlas
+        batch.delete('template_exercises', where: 'template_id = ?',
             whereArgs: [templateId]);
         List<int> exerciseSourceIds = templateData['exerciseSourceIds'] as List<
             int>;
@@ -311,27 +302,6 @@ class DatabaseHelper {
       'session_dateTime': dateTime,
       'duration': durationInSeconds,
     });
-  }
-
-  Future<int> updateCategory(int id, Map<String, dynamic> category) async {
-    final db = await database;
-    return await db.update(
-        'categories', category, where: 'id = ?', whereArgs: [id]);
-  }
-
-
-
-
-  Future<void> updateExerciseLogsName(String oldName, String newName) async {
-    final db = await database;
-    await db.update(
-      'exercise_logs',
-      {'exercise_name': newName},
-      where: 'exercise_name = ?',
-      whereArgs: [oldName],
-    );
-    print(
-        'Nombres de ejercicio actualizados en logs: de "$oldName" a "$newName"');
   }
 
   // Métodos de inserción y consulta
@@ -435,32 +405,6 @@ class DatabaseHelper {
     await batch.commit();
   }
 
-  Future<void> updateExerciseName(String oldName, String newName) async {
-    final db = await database;
-    await db.transaction((txn) async {
-      // 1. Registrar el cambio en el historial
-      await txn.insert('exercise_name_history', {
-        'old_name': oldName,
-        'new_name': newName,
-      });
-
-      // 2. Actualizar el nombre en todas las tablas afectadas
-      await txn.update(
-        'categories',
-        {'name': newName},
-        where: 'name = ?',
-        whereArgs: [oldName],
-      );
-
-      await txn.update(
-        'exercise_logs',
-        {'exercise_name': newName},
-        where: 'exercise_name = ?',
-        whereArgs: [oldName],
-      );
-    });
-  }
-
   Future<void> updateFullExercise(int id, String oldName, Map<String, dynamic> updatedCategoryData) async {
     final db = await database;
     await db.transaction((txn) async {
@@ -543,31 +487,6 @@ class DatabaseHelper {
     );
   }
 
-  Future<List<Map<String, dynamic>>> getExerciseLogsForSession(
-      int sessionId) async {
-    final db = await database;
-    return await db.query(
-      'exercise_logs',
-      where: "session_id = ?",
-      whereArgs: [sessionId],
-      orderBy: 'id ASC', // O el orden que prefieras para los ejercicios dentro de una sesión
-    );
-  }
-
-  Future<Map<String, dynamic>?> getExerciseDefinitionByName(String name) async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'categories', // Este es el nombre de tu tabla de definición de ejercicios
-      where: 'name = ?',
-      whereArgs: [name],
-      limit: 1,
-    );
-    if (maps.isNotEmpty) {
-      return maps.first;
-    }
-    return null;
-  }
-
   // Actualizar el título y fecha de una sesión
   Future<void> updateTrainingSession(int sessionId, String newTitle,
       String newDateTime, int? duration) async {
@@ -626,33 +545,6 @@ class DatabaseHelper {
     WHERE l.session_id = ?
   ''';
     return await db.rawQuery(sql, [sessionId]);
-  }
-
-  /// Añade un ejercicio a la lista de no deseados.
-  Future<void> addDislikedExercise(String exerciseName) async {
-    final db = await database;
-    // Evita duplicados
-    await db.delete('user_preferences',
-        where: 'preference_key = ? AND preference_value = ?',
-        whereArgs: ['disliked_exercise', exerciseName.trim().toLowerCase()]);
-
-    await db.insert('user_preferences', {
-      'preference_key': 'disliked_exercise',
-      'preference_value': exerciseName.trim().toLowerCase(),
-    });
-  }
-
-  /// Obtiene la lista de todos los ejercicios no deseados.
-  Future<List<String>> getDislikedExercises() async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'user_preferences',
-      where: 'preference_key = ?',
-      whereArgs: ['disliked_exercise'],
-    );
-    return List.generate(maps.length, (i) {
-      return maps[i]['preference_value'] as String;
-    });
   }
 
   /// Guarda o actualiza una preferencia de valor único (como el objetivo o el equipo).

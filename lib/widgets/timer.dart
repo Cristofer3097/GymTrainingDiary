@@ -53,11 +53,11 @@ class _CountdownTimerWidgetState extends State<CountdownTimerWidget> with Widget
     // Calcula el porcentaje restante
     double ratio = _initialSeconds > 0 ? _remainingSeconds / _initialSeconds : 0;
 
-    if (ratio > 0.50) {
+    if (ratio > 0.75) {
       return Colors.green;
-    }else if (ratio > 0.50) {
+    } else if (ratio > 0.50) {
       return Colors.lime;
-    }else if (ratio > 0.25) {
+    } else if (ratio > 0.25) {
       return Colors.amber;
     } else if (ratio > 0.10) {
       return Colors.orange;
