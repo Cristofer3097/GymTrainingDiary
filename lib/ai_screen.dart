@@ -1,19 +1,13 @@
 // En ai_screen.dart (versión simplificada para mostrar la lógica)
 
 import '../database/database_helper.dart';
-import 'main.dart';
 import 'widgets/thinking_indicator_ai.dart';
-
 import 'widgets/app_bottom_nav_bar.dart';
-import '../utils/localization_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
-import '../database/database_helper.dart';
-import 'widgets/app_bottom_nav_bar.dart';
 import 'package:google_mlkit_language_id/google_mlkit_language_id.dart';
 
 

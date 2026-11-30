@@ -15,7 +15,7 @@ class _RMCalculatorDialogState extends State<RMCalculatorDialog> {
   final TextEditingController _weightController = TextEditingController();
   final TextEditingController _repsController = TextEditingController();
 
-  String _selectedUnit = 'kg'; // 'kg' o 'lb'
+  final String _selectedUnit = 'kg'; // Sin selector de unidad en la UI actual
   double? _calculated1RM;
   List<Map<String, String>> _rmTableData = [];
 

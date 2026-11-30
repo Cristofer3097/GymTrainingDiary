@@ -11,7 +11,6 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:intl/intl.dart';
 import '../utils/localization_utils.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
-import 'package:flutter/services.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../settings.dart';
@@ -167,7 +166,6 @@ class _TrainingScreenState extends State<TrainingScreen> {
     // Es un lugar seguro para usar AppLocalizations.of(context) si el título no ha sido inicializado por la plantilla.
     if (!_isTitleInitialized) { // Solo si no se inicializó con widget.templateName
       final l10n = AppLocalizations.of(context)!;
-      final String formattedDate = _getFormattedCurrentDate(context);
       if (widget.templateName != null && widget.templateName!.isNotEmpty) {
         trainingTitle = widget.templateName!;
       } else {
@@ -416,7 +414,6 @@ class _TrainingScreenState extends State<TrainingScreen> {
     } catch (e) {
       debugPrint("Error al guardar plantilla: $e");
       if (mounted) {
-        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Error"),
@@ -452,7 +449,6 @@ class _TrainingScreenState extends State<TrainingScreen> {
                     "TrainingScreen: Definición de ejercicio cambiada. Recargando availableExercises...");
                 await _loadAvailableExercises();
                 if (mounted) {
-                  final String oldName = exercise['name'];
                   final updatedExerciseDefinition = availableExercises.firstWhere(
                         (ex) => ex['id'] == exercise['id'] && ex['isManual'] == true,
                     orElse: () => selectedExercises[index],
@@ -528,8 +524,6 @@ class _TrainingScreenState extends State<TrainingScreen> {
       final repsValue = exercise['reps'];
       final weightsStr = exercise['weight']?.toString() ?? '';
       final unitsStr = exercise['weightUnit']?.toString() ?? '';
-      final l10n = AppLocalizations.of(context)!;
-
 
       final String displayExerciseName = getLocalizedExerciseName(context, exercise);
 

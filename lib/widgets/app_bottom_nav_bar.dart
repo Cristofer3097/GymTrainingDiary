@@ -53,8 +53,6 @@ class AppBottomNavBar extends StatelessWidget {
 
     final myAppState = context.findAncestorStateOfType<MyAppState>();
     final bool isTrainingInProgress = TrainingScreen.isTrainingInProgress;
-    final bool isTrainingActive = activeRoute == l10n.training_title;
-    const menuLabel = 'Menú';
 
     void navigate(BuildContext ctx, Widget page) {
       if (isTrainingInProgress) {

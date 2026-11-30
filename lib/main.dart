@@ -334,7 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         final db = DatabaseHelper.instance;
                         final exercises = await db.getTemplateExercises(templateId);
 
-                        final dynamic dialogResult = await showDialog(
+                        await showDialog(
                           context: context,
                           builder: (BuildContext dialogContext) {
                             return TemplatePreviewDialog(

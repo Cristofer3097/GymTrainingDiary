@@ -150,8 +150,7 @@ class _SettingsScreenState extends State<Settings> {
 
     setState(() {
       _isLoading = true;
-      String _loadingMessage = '';
-
+      _loadingMessage = '';
     });
     try {
       final dbFolder = await getApplicationDocumentsDirectory();

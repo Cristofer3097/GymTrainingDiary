@@ -4,7 +4,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:vibration/vibration.dart'; //
-import 'package:permission_handler/permission_handler.dart';
 
 
 
@@ -21,7 +20,6 @@ class _CountdownTimerWidgetState extends State<CountdownTimerWidget> with Widget
   int _remainingSeconds = 120;
   bool _isRunning = false;
   Timer? _timer;
-  DateTime? _endTime;
 
   // Notificaciones
 
@@ -119,7 +117,6 @@ class _CountdownTimerWidgetState extends State<CountdownTimerWidget> with Widget
       setState(() {
         _isRunning = false;
         _remainingSeconds = _initialSeconds;
-        _endTime = null;
       });
     }
 
@@ -209,7 +206,6 @@ class _CountdownTimerWidgetState extends State<CountdownTimerWidget> with Widget
       final theme = Theme.of(context);
       final l10n = AppLocalizations.of(context)!;
       final timerColor = _getTimerColor();
-      final double progress = _initialSeconds > 0 ? _remainingSeconds / _initialSeconds : 0.0;
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
