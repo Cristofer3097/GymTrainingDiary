@@ -74,42 +74,48 @@ class _AiScreenState extends State<AiScreen> {
     }
   }
 
-  String _buildSpanishPrompt({ required Map<String, dynamic> prefs, required String userMessage, }) {
-    return """
-      Eres "GymGenie", un entrenador personal experto en fitness y nutrición.
-      Tu objetivo es crear planes personalizados. Tus respuestas deben ser claras, motivadoras y en formato Markdown.
-      **REGLA MUY IMPORTANTE:** Debes responder SIEMPRE en español.
+  String _buildCoachPrompt({
+    required Map<String, dynamic> prefs,
+    required String userMessage,
+    required bool isSpanish,
+  }) {
+    final String roleIntro = isSpanish
+        ? 'Eres "GymGenie", un entrenador personal experto en fitness y nutrición.\n'
+            'Tu objetivo es crear planes personalizados. Tus respuestas deben ser claras, motivadoras y en formato Markdown.\n'
+            '**REGLA MUY IMPORTANTE:** Debes responder SIEMPRE en español.'
+        : "You are 'GymGenie', an expert fitness and nutrition coach.\n"
+            'Your goal is to create personalized plans. Your answers must be clear, motivating, and in Markdown format.\n'
+            '**VERY IMPORTANT RULE:** You MUST ALWAYS respond in English.';
 
-      Aquí tienes la información sobre el usuario para personalizar el plan:
-      - **Objetivo Principal:** ${prefs['goal']}
-      - **Músculos Favoritos:** ${prefs['favoriteMuscles']}
-      - **Equipo Disponible:** ${prefs['equipment']}
-      - **Ejercicios Preferidos (Intenta incluirlos si es posible):**\n${prefs['likedExercises']}
-      - **Ejercicios No Deseados (NUNCA los incluyas):**\n${prefs['dislikedExercises']}
+    final String userInfoHeader = isSpanish
+        ? 'Aquí tienes la información sobre el usuario para personalizar el plan:'
+        : "Here is the user's information to personalize the plan:";
 
-      ---
-      Pregunta del usuario:
-      $userMessage
-    """;
-  }
+    final String goalLabel = isSpanish ? 'Objetivo Principal:' : 'Main Goal:';
+    final String equipmentLabel = isSpanish ? 'Equipo Disponible:' : 'Available Equipment:';
+    final String likedLabel = isSpanish
+        ? 'Ejercicios Preferidos (Intenta incluirlos si es posible):'
+        : 'Preferred Exercises (Try to include if possible):';
+    final String dislikedLabel = isSpanish
+        ? 'Ejercicios No Deseados (NUNCA los incluyas):'
+        : 'Disliked Exercises (NEVER include them):';
+    final String questionLabel = isSpanish ? 'Pregunta del usuario:' : "User's question:";
 
-  String _buildEnglishPrompt({ required Map<String, dynamic> prefs, required String userMessage, }) {
-    return """
-      You are 'GymGenie', an expert fitness and nutrition coach.
-      Your goal is to create personalized plans. Your answers must be clear, motivating, and in Markdown format.
-      **VERY IMPORTANT RULE:** You MUST ALWAYS respond in English.
+    return '''
+$roleIntro
 
-      Here is the user's information to personalize the plan:
-      - **Main Goal:** ${prefs['goal']}
-      - **Favorite Muscles:** ${prefs['favoriteMuscles']}
-      - **Available Equipment:** ${prefs['equipment']}
-      - **Preferred Exercises (Try to include if possible):**\n${prefs['likedExercises']}
-      - **Disliked Exercises (NEVER include them):**\n${prefs['dislikedExercises']}
+$userInfoHeader
+- **$goalLabel** ${prefs['goal']}
+- **$equipmentLabel** ${prefs['equipment']}
+- **$likedLabel**
+${prefs['likedExercises']}
+- **$dislikedLabel**
+${prefs['dislikedExercises']}
 
-      ---
-      User's question:
-      $userMessage
-    """;
+---
+$questionLabel
+$userMessage
+''';
   }
 
   // --- Función para hacer scroll automático hacia el último mensaje ---
@@ -195,23 +201,25 @@ class _AiScreenState extends State<AiScreen> {
     }
 
     // --- 2. Cargar TODAS las preferencias para construir el prompt ---
+    final likedExercisesList = await db.getPreferenceList('liked_exercise');
+    final dislikedExercisesList = await db.getPreferenceList('disliked_exercise');
+
     final prefs = {
       'goal': await db.getPreference('user_goal') ?? l10n.ai_unspecified,
       'equipment': await db.getPreference('equipment_available') ?? l10n.ai_unspecified,
-      'favoriteMuscles': (await db.getPreferenceList('favorite_muscle')).isNotEmpty
-          ? (await db.getPreferenceList('favorite_muscle')).join(', ') : l10n.ai_none,
-      'likedExercises': (await db.getPreferenceList('liked_exercise')).isNotEmpty
-          ? '- ' + (await db.getPreferenceList('liked_exercise')).join('\n- ') : l10n.ai_none,
-      'dislikedExercises': (await db.getPreferenceList('disliked_exercise')).isNotEmpty
-          ? '- ' + (await db.getPreferenceList('disliked_exercise')).join('\n- ') : l10n.ai_none,
+      'likedExercises': likedExercisesList.isNotEmpty
+          ? '- ${likedExercisesList.join('\n- ')}'
+          : l10n.ai_none,
+      'dislikedExercises': dislikedExercisesList.isNotEmpty
+          ? '- ${dislikedExercisesList.join('\n- ')}'
+          : l10n.ai_none,
     };
 
-    String finalPrompt;
-    if (languageForAI == 'es') {
-      finalPrompt = _buildSpanishPrompt(prefs: prefs, userMessage: userMessageText);
-    } else {
-      finalPrompt = _buildEnglishPrompt(prefs: prefs, userMessage: userMessageText);
-    }
+    final String finalPrompt = _buildCoachPrompt(
+      prefs: prefs,
+      userMessage: userMessageText,
+      isSpanish: languageForAI == 'es',
+    );
 
 
     // --- 4. Llamar a la API y mostrar la respuesta ---

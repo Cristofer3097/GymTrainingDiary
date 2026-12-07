@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -5,35 +6,152 @@ import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'controllers/rest_timer_controller.dart';
 import 'database/database_helper.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:archive/archive_io.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'widgets/app_bottom_nav_bar.dart';
+import 'widgets/section_title.dart';
 
 const String kUnitPreferenceKey = 'preferred_weight_unit';
 
 class Settings extends StatefulWidget {
   final void Function(Locale) onLocaleChange;
+  final RestTimerController? timerController;
 
-  const Settings({Key? key, required this.onLocaleChange}) : super(key: key);
+  const Settings({
+    Key? key,
+    required this.onLocaleChange,
+    this.timerController,
+  }) : super(key: key);
 
   @override
   _SettingsScreenState createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<Settings> {
+class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
+  static const Color _switchActiveTrackBlue = Color(0xFF1A73E8);
+  static const Color _switchActiveThumbLight = Color(0xFFE8F0FE);
+
   bool _isLoading = false;
   String _loadingMessage = '';
   String _preferredUnit = 'lb'; // Valor por defecto
+  bool _notificationsEnabled = false;
+  bool _pendingNotificationEnableFromSettings = false;
+
+  RestTimerController get _timerController =>
+      widget.timerController ?? RestTimerController.instance;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // --- INICIO DE CAMBIO: Cargar preferencia al iniciar ---
     _loadPreferredUnit();
+    _loadNotificationPreference();
     // --- FIN DE CAMBIO ---
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_syncNotificationPreferenceOnResume());
+    }
+  }
+
+  Future<void> _loadNotificationPreference() async {
+    final bool enabled = await _timerController.refreshNotificationsEnabled();
+    if (!mounted) return;
+    setState(() {
+      _notificationsEnabled = enabled;
+    });
+  }
+
+  Future<void> _syncNotificationPreferenceOnResume() async {
+    if (_pendingNotificationEnableFromSettings) {
+      _pendingNotificationEnableFromSettings = false;
+      final bool granted =
+          await _timerController.isNotificationPermissionGranted();
+      if (granted) {
+        final result = await _timerController.setNotificationsEnabled(true);
+        if (!mounted) return;
+        setState(() {
+          _notificationsEnabled = result == NotificationToggleResult.enabled;
+        });
+        if (_notificationsEnabled) {
+          final l10n = AppLocalizations.of(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.settings_notifications_enabled_feedback)),
+          );
+        }
+        return;
+      }
+    }
+    await _loadNotificationPreference();
+  }
+
+  Future<void> _onNotificationsToggled(bool value) async {
+    final l10n = AppLocalizations.of(context);
+    final NotificationToggleResult result =
+        await _timerController.setNotificationsEnabled(value);
+
+    if (!mounted) return;
+    setState(() {
+      _notificationsEnabled = result == NotificationToggleResult.enabled;
+    });
+
+    switch (result) {
+      case NotificationToggleResult.enabled:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.settings_notifications_enabled_feedback)),
+        );
+      case NotificationToggleResult.disabled:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.settings_notifications_disabled_feedback)),
+        );
+      case NotificationToggleResult.denied:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(l10n.settings_notifications_permission_denied),
+          ),
+        );
+      case NotificationToggleResult.permanentlyDenied:
+        await _showNotificationPermissionDialog();
+    }
+  }
+
+  Future<void> _showNotificationPermissionDialog() async {
+    final l10n = AppLocalizations.of(context);
+    final bool? shouldOpen = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.settings_permission_title),
+        content: Text(l10n.settings_notifications_permission_content),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.settings_open_settings_button),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldOpen == true) {
+      _pendingNotificationEnableFromSettings = true;
+      await _timerController.openNotificationSystemSettings();
+    }
   }
   Future<void> _loadPreferredUnit() async {
     final prefs = await SharedPreferences.getInstance();
@@ -371,7 +489,7 @@ class _SettingsScreenState extends State<Settings> {
           : ListView(
         padding: const EdgeInsets.all(8.0),
         children: [
-          _buildSectionTitle(context, l10n.settings_section_general),
+          SectionTitle.label(l10n.settings_section_general),
           Card(
             child: ListTile(
               leading: const Icon(Icons.language),
@@ -381,7 +499,7 @@ class _SettingsScreenState extends State<Settings> {
             ),
           ),
           const Divider(height: 24),
-          _buildSectionTitle(context, l10n.settings_section_preferences),
+          SectionTitle.label(l10n.settings_section_preferences),
           Card(
             child: ListTile(
               leading: const Icon(Icons.straighten), // Icono de regla/medida
@@ -398,8 +516,38 @@ class _SettingsScreenState extends State<Settings> {
               onTap: _showUnitSelectionDialog,
             ),
           ),
+          Card(
+            child: SwitchListTile(
+              secondary: const Icon(Icons.notifications_active_outlined),
+              title: Text(l10n.settings_notifications_preference),
+              subtitle: Text(l10n.settings_notifications_preference_subtitle),
+              value: _notificationsEnabled,
+              onChanged: _onNotificationsToggled,
+              thumbColor: WidgetStateProperty.resolveWith<Color?>((states) {
+                if (states.contains(WidgetState.selected)) {
+                  return _switchActiveThumbLight;
+                }
+                return null;
+              }),
+              trackColor: WidgetStateProperty.resolveWith<Color?>((states) {
+                if (states.contains(WidgetState.selected)) {
+                  return _switchActiveTrackBlue;
+                }
+                return null;
+              }),
+              thumbIcon: WidgetStateProperty.resolveWith<Icon?>((states) {
+                if (states.contains(WidgetState.selected)) {
+                  return const Icon(
+                    Icons.check,
+                    color: _switchActiveTrackBlue,
+                  );
+                }
+                return null;
+              }),
+            ),
+          ),
           const Divider(height: 24),
-          _buildSectionTitle(context, l10n.settings_section_data),
+          SectionTitle.label(l10n.settings_section_data),
           Card(
             child: ListTile(
               leading: const Icon(Icons.upload_file),
@@ -425,20 +573,6 @@ class _SettingsScreenState extends State<Settings> {
         ],
       ),
 
-    );
-  }
-
-  Widget _buildSectionTitle(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      child: Text(
-        title.toUpperCase(),
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: Theme.of(context).primaryColor,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.2
-        ),
-      ),
     );
   }
 }

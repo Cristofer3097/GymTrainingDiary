@@ -25,7 +25,9 @@ Future<void> main() async {
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key});
+  final Future<List<Map<String, dynamic>>> Function()? loadTemplates;
+
+  const MyApp({super.key, this.loadTemplates});
 
   @override
   State<MyApp> createState() => MyAppState();
@@ -193,7 +195,10 @@ class MyAppState extends State<MyApp> {
       localizationsDelegates: AppLocalizations.localizationsDelegates, // Usar el generado
       supportedLocales: AppLocalizations.supportedLocales,       // Usar el generado
       locale: _locale, // El locale actual del estado
-      home: HomeScreen(onLocaleChange: setLocale),
+      home: HomeScreen(
+        onLocaleChange: setLocale,
+        loadTemplates: widget.loadTemplates,
+      ),
 
     );
   }
@@ -201,7 +206,13 @@ class MyAppState extends State<MyApp> {
 // ---- WIDGET PRINCIPAL DE NAVEGACIÓN ----
 class HomeScreen extends StatefulWidget {
   final void Function(Locale) onLocaleChange;
-  const HomeScreen({Key? key, required this.onLocaleChange}) : super(key: key);
+  final Future<List<Map<String, dynamic>>> Function()? loadTemplates;
+
+  const HomeScreen({
+    Key? key,
+    required this.onLocaleChange,
+    this.loadTemplates,
+  }) : super(key: key);
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -216,9 +227,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _loadTemplates() async {
-    await DatabaseHelper.instance.database;
-    final db = DatabaseHelper.instance;
-    final tpls = await db.getAllTemplates();
+    final List<Map<String, dynamic>> tpls;
+    if (widget.loadTemplates != null) {
+      tpls = await widget.loadTemplates!();
+    } else {
+      await DatabaseHelper.instance.database;
+      tpls = await DatabaseHelper.instance.getAllTemplates();
+    }
     if (mounted) {
       setState(() {
         templates = List.from(tpls);

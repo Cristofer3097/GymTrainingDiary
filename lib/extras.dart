@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'rm_calculator_dialog.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'widgets/app_bottom_nav_bar.dart';
+import 'widgets/section_title.dart';
 
 class TipsExtrasScreen extends StatelessWidget {
   const TipsExtrasScreen({Key? key}) : super(key: key);
@@ -83,7 +84,7 @@ class TipsExtrasScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
 
-            _buildSectionTitle(context, l10n.tips_title, theme.primaryColor),
+            SectionTitle.headline(l10n.tips_title, color: theme.primaryColor),
             Card( // Se mantiene la Card para el diseño
               child: Padding(
                 padding: const EdgeInsets.all(12.0),
@@ -194,7 +195,7 @@ class TipsExtrasScreen extends StatelessWidget {
             _buildTip(context, l10n.tips_series, l10n.tips_series_text),
             _buildTip(context, l10n.tips_nutrition, l10n.tips_nutrition_text),
 
-            _buildSectionTitle(context, l10n.tips_notice_title, theme.primaryColor),
+            SectionTitle.headline(l10n.tips_notice_title, color: theme.primaryColor),
 
             const SizedBox(height: 6),
             Text(l10n.tips_notice_text,
@@ -204,7 +205,7 @@ class TipsExtrasScreen extends StatelessWidget {
 
 
             const SizedBox(height: 24),
-            _buildSectionTitle(context, l10n.tips_repositories, theme.primaryColor),
+            SectionTitle.headline(l10n.tips_repositories, color: theme.primaryColor),
             Text(l10n.tips_repositories_text,
               style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
             ),
@@ -220,7 +221,7 @@ class TipsExtrasScreen extends StatelessWidget {
             ),
 
             const SizedBox(height: 24),
-            _buildSectionTitle(context, l10n.tips_project, theme.primaryColor),
+            SectionTitle.headline(l10n.tips_project, color: theme.primaryColor),
             Text(l10n.tips_project_text,
               style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
             ),
@@ -231,21 +232,6 @@ class TipsExtrasScreen extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-
-
-  Widget _buildSectionTitle(BuildContext context, String title, Color color) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0, top: 8.0),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.bold,
-          color: color,
         ),
       ),
     );

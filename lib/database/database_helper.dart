@@ -24,13 +24,71 @@ class DatabaseHelper {
   Future<Database> _initDB(String filePath) async {
     Directory documentsDirectory = await getApplicationDocumentsDirectory();
     final path = join(documentsDirectory.path, filePath);
+    bool wasCreatedInThisOpen = false;
     final db = await openDatabase(
       path,
-      version: 1,
-      onCreate: _createDB,
+      version: 2,
+      onCreate: (createdDb, version) async {
+        wasCreatedInThisOpen = true;
+        await _createDB(createdDb, version);
+      },
+      onUpgrade: _upgradeDB,
     );
-    await _syncPredefinedExercises(db);
+    if (!wasCreatedInThisOpen) {
+      await _upsertPredefinedExercises(db);
+    }
     return db;
+  }
+
+  Future<bool> _columnExists(DatabaseExecutor db, String table, String column) async {
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+    return columns.any((col) => col['name'] == column);
+  }
+
+  Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('DROP TABLE IF EXISTS exercise_name_history');
+
+      if (await _columnExists(db, 'exercise_logs', 'exercise_id')) {
+        await db.transaction((txn) async {
+          await txn.execute('''
+            CREATE TABLE exercise_logs_new (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              session_id INTEGER,
+              exercise_name TEXT NOT NULL,
+              dateTime TEXT NOT NULL,
+              series TEXT,
+              reps TEXT,
+              weight TEXT,
+              weightUnit TEXT,
+              notes TEXT,
+              FOREIGN KEY (session_id) REFERENCES training_sessions(id) ON DELETE CASCADE
+            )
+          ''');
+          await txn.execute('''
+            INSERT INTO exercise_logs_new (id, session_id, exercise_name, dateTime, series, reps, weight, weightUnit, notes)
+            SELECT id, session_id, exercise_name, dateTime, series, reps, weight, weightUnit, notes
+            FROM exercise_logs
+          ''');
+          await txn.execute('DROP TABLE exercise_logs');
+          await txn.execute('ALTER TABLE exercise_logs_new RENAME TO exercise_logs');
+        });
+      }
+
+      if (await _columnExists(db, 'categories', 'is_favorite')) {
+        try {
+          await db.execute('ALTER TABLE categories DROP COLUMN is_favorite');
+        } catch (_) {
+          // SQLite < 3.35.0 does not support DROP COLUMN; safe to keep on older devices.
+        }
+      }
+
+      await db.delete(
+        'user_preferences',
+        where: 'preference_key = ?',
+        whereArgs: ['favorite_muscle'],
+      );
+    }
   }
 
   Future<void> closeDB() async {
@@ -62,8 +120,7 @@ class DatabaseHelper {
         muscle_group TEXT,
         image TEXT,
         description TEXT,
-        is_predefined INTEGER DEFAULT 0,
-        is_favorite INTEGER DEFAULT 0
+        is_predefined INTEGER DEFAULT 0
       );
     ''');
 
@@ -88,20 +145,10 @@ class DatabaseHelper {
   ''');
 
     await db.execute('''
-    CREATE TABLE IF NOT EXISTS exercise_name_history (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  old_name TEXT NOT NULL,
-  new_name TEXT NOT NULL,
-  changed_at TEXT DEFAULT CURRENT_TIMESTAMP
-);
-  ''');
-
-    await db.execute('''
     CREATE TABLE IF NOT EXISTS exercise_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       session_id INTEGER, 
       exercise_name TEXT NOT NULL,
-      exercise_id INTEGER,
       dateTime TEXT NOT NULL, 
       series TEXT,
       reps TEXT,
@@ -139,48 +186,10 @@ class DatabaseHelper {
 
   Future<void> _synchronizePredefinedData(Database db) async {
     print("Iniciando sincronización de datos predefinidos...");
-    var exerciseBatch = db.batch();
     final batch = db.batch();
 
     // 1. Sincronizar Ejercicios
-    for (final exerciseData in predefinedExerciseList) {
-      final originalId = exerciseData['id'];
-      final existingExercise = await db.query(
-          'categories',
-          where: 'original_id = ? AND is_predefined = 1',
-          whereArgs: [originalId],
-          limit: 1
-      );
-
-      Map<String, dynamic> dataToInsertOrUpdate = {
-        'name': exerciseData['name'],
-        'muscle_group': exerciseData['muscle_group'],
-        'image': exerciseData['image'] ?? 'assets/exercises/placeholder.png',
-        'description': exerciseData['description'] ?? 'No hay descripción.',
-        'is_predefined': 1,
-        'original_id': originalId,
-      };
-
-      if (existingExercise.isNotEmpty) {
-        // El ejercicio ya existe, lo actualizamos
-        exerciseBatch.update(
-            'categories',
-            dataToInsertOrUpdate,
-            where: 'id = ?',
-            whereArgs: [existingExercise.first['id']]
-        );
-      } else {
-        // El ejercicio es nuevo, lo insertamos
-        exerciseBatch.insert(
-            'categories',
-            dataToInsertOrUpdate,
-            conflictAlgorithm: ConflictAlgorithm.ignore
-        );
-      }
-    }
-
-    await exerciseBatch.commit(noResult: true);
-    print("Sincronización de Ejercicios completada.");
+    await _upsertPredefinedExercises(db);
     // 2. Sincronizar Plantillas
     for (final templateData in predefinedTemplatesData) {
       String templateKey = templateData['templateKey'] as String;
@@ -417,13 +426,8 @@ class DatabaseHelper {
         whereArgs: [id],
       );
 
-      // 2. Si el nombre cambió, actualizar logs e historial
+      // 2. Si el nombre cambió, actualizar los logs históricos
       if (oldName != newName) {
-        await txn.insert('exercise_name_history', {
-          'old_name': oldName,
-          'new_name': newName,
-        });
-
         await txn.update(
           'exercise_logs',
           {'exercise_name': newName},
@@ -446,7 +450,6 @@ class DatabaseHelper {
     final db = await database;
     final String sql = '''
     SELECT
-      te.id as template_exercise_id,
       te.template_id,
       c.id as category_id,
       c.name,
@@ -656,36 +659,71 @@ class DatabaseHelper {
     await batch.commit(noResult: true);
   }
 
-  //
-  Future<void> _syncPredefinedExercises(Database db) async {
-    print("Iniciando sincronización de ejercicios predefinidos...");
+  Future<bool> exerciseNameExists(String name) async {
+    final db = await database;
+    final rows = await db.query(
+      'categories',
+      columns: ['id'],
+      where: 'LOWER(name) = ?',
+      whereArgs: [name.trim().toLowerCase()],
+      limit: 1,
+    );
+    return rows.isNotEmpty;
+  }
 
+  /// Synchronizes predefined exercises into `categories` for both fresh installs
+  /// and existing databases without overwriting user-created custom exercises.
+  Future<void> _upsertPredefinedExercises(Database db) async {
+    final exerciseBatch = db.batch();
 
-    for (var exercise in predefinedExerciseList) {
-
-      // 1. Verificamos si ya existe un ejercicio con ese nombre exacto
-      final List<Map<String, dynamic>> existing = await db.query(
+    for (final exerciseData in predefinedExerciseList) {
+      final int? originalId = exerciseData['id'] as int?;
+      var existingExercise = await db.query(
         'categories',
-        where: 'name = ?',
-        whereArgs: [exercise['name']],
+        columns: ['id'],
+        where: 'original_id = ? AND is_predefined = 1',
+        whereArgs: [originalId],
+        limit: 1,
       );
 
-      // 2. Si la lista está vacía, significa que es nuevo en la BD
-      if (existing.isEmpty) {
-        Map<String, dynamic> exerciseToInsert = Map<String, dynamic>.from(exercise);
+      if (existingExercise.isEmpty) {
+        existingExercise = await db.query(
+          'categories',
+          columns: ['id'],
+          where: 'name = ? AND is_predefined = 1',
+          whereArgs: [exerciseData['name']],
+          limit: 1,
+        );
+      }
 
-        exerciseToInsert.remove('id');
+      final Map<String, dynamic> dataToInsertOrUpdate = {
+        'name': exerciseData['name'],
+        'muscle_group': exerciseData['muscle_group'],
+        'image': exerciseData['image'] ?? 'assets/exercises/placeholder.png',
+        'description': exerciseData['description'] ?? 'No hay descripción.',
+        'is_predefined': 1,
+        'original_id': originalId,
+      };
 
-        if (!exerciseToInsert.containsKey('is_predefined')) {
-          exerciseToInsert['is_predefined'] = 1;
-        }
-
-        await db.insert('categories', exerciseToInsert);
-        print("Sincronizado nuevo ejercicio: ${exercise['name']}");
+      if (existingExercise.isNotEmpty) {
+        exerciseBatch.update(
+          'categories',
+          dataToInsertOrUpdate,
+          where: 'id = ?',
+          whereArgs: [existingExercise.first['id']],
+        );
+      } else {
+        exerciseBatch.insert(
+          'categories',
+          dataToInsertOrUpdate,
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
       }
     }
+
+    await exerciseBatch.commit(noResult: true);
+    print("Sincronización de Ejercicios completada.");
   }
-// ---------------------------------
 }
 
 

@@ -17,6 +17,7 @@ import '../settings.dart';
 import 'package:diacritic/diacritic.dart';
 import 'widgets/stopwatch.dart';
 import 'widgets/app_bottom_nav_bar.dart';
+import 'widgets/exercise_log_table.dart';
 import '../widgets/timer.dart';
 
 enum ChartMetric { weight, reps }
@@ -745,6 +746,29 @@ class _TrainingScreenState extends State<TrainingScreen> {
   }
 
 
+  Future<bool> _showConfirmRemoveExerciseDialog(String exerciseName) async {
+    final l10n = AppLocalizations.of(context);
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.removeExerciseDialogTitle),
+        content: Text(l10n.training_quit_message(exerciseName)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text("No"),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.training_quit_confirm),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
   void _confirmCancelTraining() async {
     await _onWillPop();
   }
@@ -822,7 +846,13 @@ class _TrainingScreenState extends State<TrainingScreen> {
                       ),
 
               // --- DERECHA TEMPORIZADOR ---
-              const CountdownTimerWidget(),
+              const Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: CountdownTimerWidget(),
+                ),
+              ),
             ],
           ),
         ),
@@ -897,24 +927,8 @@ class _TrainingScreenState extends State<TrainingScreen> {
                               margin: const EdgeInsets.symmetric(vertical: 6.0),
                               child: InkWell(
                                 onLongPress: () async {
-                                  final bool? confirmed = await showDialog<bool>(
-                                    context: context,
-                                    builder: (ctx) => AlertDialog(
-                                      title: Text(l10n.removeExerciseDialogTitle),
-                                      content: Text(l10n.training_quit_message(exerciseName)),
-                                      actions: [
-                                        TextButton(
-                                            onPressed: () => Navigator.pop(ctx, false),
-                                            child: Text("No")),
-                                        ElevatedButton(
-                                            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                                            onPressed: () => Navigator.pop(ctx, true),
-                                            child: Text(l10n.training_quit_confirm)),
-                                      ],
-                                    ),
-                                  );
-
-                                  if (confirmed == true && mounted) {
+                                  final bool confirmed = await _showConfirmRemoveExerciseDialog(exerciseName);
+                                  if (confirmed && mounted) {
                                     _removeExerciseFromTraining(index);
                                   }
                                 },
@@ -929,24 +943,8 @@ class _TrainingScreenState extends State<TrainingScreen> {
                                     padding: EdgeInsets.symmetric(horizontal: 20),
                                     child: Icon(Icons.delete_sweep, color: Colors.white),
                                   ),
-                                  confirmDismiss: (direction) async {
-                                    return await showDialog<bool>(
-                                      context: context,
-                                      builder: (ctx) => AlertDialog(
-                                        title: Text(l10n.removeExerciseDialogTitle),
-                                        content: Text(l10n.training_quit_message(exerciseName)),
-                                        actions: [
-                                          TextButton(
-                                              onPressed: () => Navigator.pop(ctx, false),
-                                              child: Text("No")),
-                                          ElevatedButton(
-                                              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                                              onPressed: () => Navigator.pop(ctx, true),
-                                              child: Text(l10n.training_quit_confirm)),
-                                        ],
-                                      ),
-                                    ) ?? false;
-                                  },
+                                  confirmDismiss: (direction) =>
+                                      _showConfirmRemoveExerciseDialog(exerciseName),
                                   onDismissed: (direction) {
                                     if (mounted) {
                                       _removeExerciseFromTraining(index);
@@ -1076,8 +1074,7 @@ class _ExerciseOverlayState extends State<ExerciseOverlay> {
   static const double iconButtonWidth = 48.0;
   final List<String> _canonicalMuscleGroupKeys = [
     '', // Todas las Categorías
-    'Chest', 'Quadriceps', 'Back', 'Biceps','Triceps', 'Shoulders','Trapeze', 'Glutes','Hamstrings', 'Calves', 'Forearm', 'Abs', 'Other'
-
+    ...canonicalMuscleGroupKeys,
   ];
   late final TextEditingController _searchController;
   @override
@@ -1533,11 +1530,28 @@ class _NewExerciseDialogState extends State<NewExerciseDialog> {
   bool _imageWasRemovedOrReplaced = false;
   String? _initialImagePathPreview;
 
-  final List<String> _canonicalMuscleGroupKeysForDialog = [
-    'Chest', 'Quadriceps', 'Back', 'Biceps', 'Triceps', 'Shoulders','Trapeze', 'Glutes', 'Hamstrings', 'Calves', 'Forearm', 'Abs', 'Other'
-  ];
-
   bool get isEditMode => widget.exerciseToEdit != null;
+
+  Future<void> _showDuplicateExerciseNameDialog(String exerciseName) async {
+    final l10n = AppLocalizations.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: Text(l10n.training_name_duplicated),
+          content: Text(l10n.training_name_message(exerciseName)),
+          actions: <Widget>[
+            TextButton(
+              child: Text(l10n.close),
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   void initState() {
@@ -1552,7 +1566,7 @@ class _NewExerciseDialogState extends State<NewExerciseDialog> {
       String? initialCanonicalMuscleGroup = exerciseData['muscle_group']?.toString();
 
       if (initialCanonicalMuscleGroup != null &&
-          _canonicalMuscleGroupKeysForDialog.contains(initialCanonicalMuscleGroup)) {
+          canonicalMuscleGroupKeys.contains(initialCanonicalMuscleGroup)) {
         selectedMuscleGroup = initialCanonicalMuscleGroup;
       } else {
         // Si no es válida o es nula, puedes dejarlo como nulo para que el hint se muestre,
@@ -1686,7 +1700,7 @@ class _NewExerciseDialogState extends State<NewExerciseDialog> {
                           labelText: "${AppLocalizations.of(context)!.category} *", // Traduce "Grupo Muscular"
                           border: OutlineInputBorder()),
                       hint: Text(AppLocalizations.of(context)!.selectCategoryHint ?? "Selecciona un grupo"), // Añade una clave para el hint
-                      items: _canonicalMuscleGroupKeysForDialog
+                      items: canonicalMuscleGroupKeys
                           .map((canonicalKey) => DropdownMenuItem(
                         value: canonicalKey, // El valor es la clave canónica
                         child: Text(getLocalizedCategoryName(context, canonicalKey)), // Muestra el nombre traducido
@@ -1718,7 +1732,6 @@ class _NewExerciseDialogState extends State<NewExerciseDialog> {
                       onPressed: () async {
 
                         if (_formKey.currentState!.validate()) {
-                          final l10n = AppLocalizations.of(context)!;
                           String trimmedName = nameController.text.trim();
                           String? imagePathToSave;
 
@@ -1753,46 +1766,20 @@ class _NewExerciseDialogState extends State<NewExerciseDialog> {
 
 
                           final db = DatabaseHelper.instance;
+                          final String? oldName = isEditMode ? widget.exerciseToEdit!['name']?.toString() : null;
+                          final bool shouldCheckDuplicate = !isEditMode ||
+                              (oldName == null || trimmedName.toLowerCase() != oldName.toLowerCase());
+
+                          if (shouldCheckDuplicate && await db.exerciseNameExists(trimmedName)) {
+                            if (mounted) {
+                              await _showDuplicateExerciseNameDialog(trimmedName);
+                            }
+                            return;
+                          }
+
                           if (isEditMode) {
                             final idToUpdate = widget.exerciseToEdit!['id'];
-                            final String oldName = widget.exerciseToEdit!['name'];
-
-
-
-                            if (trimmedName.toLowerCase() != oldName.toLowerCase()) {
-
-                              final actualDb = await db.database;
-                              List<Map<String, dynamic>> existingExercises = await actualDb.query(
-                                'categories',
-                                where: 'LOWER(name) = ?',
-                                whereArgs: [trimmedName.toLowerCase()],
-                                limit: 1,
-                              );
-                              if (existingExercises.isNotEmpty) {
-                                if (mounted) {
-                                  showDialog(
-                                    context: context,
-                                    builder: (BuildContext dialogContext) {
-                                      return AlertDialog(
-                                        title: Text(l10n.training_name_duplicated),
-                                        content: Text(l10n.training_name_message(trimmedName)),
-                                        actions: <Widget>[
-                                          TextButton(
-                                            child: Text(l10n.close),
-                                            onPressed: () {
-                                              Navigator.of(dialogContext).pop();
-                                            },
-                                          ),
-                                        ],
-                                      );
-                                    },
-                                  );
-                                }
-                                return; // Detener la ejecución
-                              }
-                            }
-                            // Proceder con la actualización
-                            await db.updateFullExercise(idToUpdate, oldName, exerciseDataForDb);
+                            await db.updateFullExercise(idToUpdate, oldName ?? '', exerciseDataForDb);
 
                             if (mounted) {
                               Navigator.pop(context, {
@@ -1803,38 +1790,6 @@ class _NewExerciseDialogState extends State<NewExerciseDialog> {
                               });
                             }
                           } else { // Creando un nuevo ejercicio
-                            final actualDb = await db.database;
-                            List<Map<String, dynamic>> existingExercises = await actualDb.query(
-                              'categories',
-                              where: 'LOWER(name) = ?',
-                              whereArgs: [trimmedName.toLowerCase()],
-                              limit: 1,
-                            );
-
-                            if (existingExercises.isNotEmpty) {
-                              if (mounted) {
-                                showDialog(
-                                  context: context,
-                                  builder: (BuildContext dialogContext) {
-                                    return AlertDialog(
-                                      title: Text(l10n.training_name_duplicated),
-                                      content: Text(l10n.training_name_message(trimmedName)),
-                                      actions: <Widget>[
-                                        TextButton(
-                                          child: Text(l10n.close),
-                                          onPressed: () {
-                                            Navigator.of(dialogContext).pop();
-                                          },
-                                        ),
-                                      ],
-                                    );
-                                  },
-                                );
-                              }
-                              return; // Detener la ejecución si el nombre está duplicado
-                            }
-
-                            // Si no hay duplicados, proceder con la inserción
                             final newExerciseId = await db.insertCategory(exerciseDataForDb);
                             Map<String, dynamic> newExerciseFullData = {
                               'id': newExerciseId,
@@ -1863,6 +1818,7 @@ class ExerciseDataDialog extends StatefulWidget {
   final Map<String, dynamic>? lastLog;
   final Function(Map<String, dynamic> updatedExerciseData) onDataUpdated;
   final VoidCallback onExerciseDefinitionChanged;
+  final Future<String?> Function()? loadPreferredUnit;
 
   const ExerciseDataDialog({
     Key? key,
@@ -1870,6 +1826,7 @@ class ExerciseDataDialog extends StatefulWidget {
     this.lastLog,
     required this.onDataUpdated,
     required this.onExerciseDefinitionChanged,
+    this.loadPreferredUnit,
   }) : super(key: key);
 
   @override
@@ -1884,7 +1841,7 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
   late TextEditingController seriesController;
   late List<TextEditingController> repControllers;
   late List<TextEditingController> weightControllers;
-  late String weightUnit;
+  String weightUnit = 'lb';
   late TextEditingController notesController;
 
   late List<String> repWarnings;
@@ -1944,29 +1901,26 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
     _updateAllProgressStatuses();
   }
 
+  static String _normalizeUnit(String? rawUnit) {
+    final normalized = (rawUnit ?? '').trim().toLowerCase();
+    return (normalized == 'kg' || normalized == 'lb') ? normalized : 'lb';
+  }
+
   Future<void> _initializeUnit() async {
     // Prioridad 1: Usar la unidad guardada en el log del ejercicio (al editar)
     final dynamic existingUnitData = _currentExerciseDataLog['weightUnit'];
-    if (existingUnitData is String && existingUnitData.isNotEmpty) {
-      // Si el log tiene datos de unidades (ej. 'kg,kg,lb'), usa la primera como la unidad seleccionada.
-      if (existingUnitData.contains(',')) {
-        List<String> unitsList = existingUnitData.split(',');
-        if (unitsList.isNotEmpty) {
-          final firstUnit = unitsList[0].trim().toLowerCase();
-          weightUnit = (firstUnit == 'kg' || firstUnit == 'lb') ? firstUnit : 'lb';
-        }
-      } else { // Si es una sola unidad (formato antiguo o una sola serie)
-        final singleUnit = existingUnitData.trim().toLowerCase();
-        weightUnit = (singleUnit == 'kg' || singleUnit == 'lb') ? singleUnit : 'lb';
-      }
+    if (existingUnitData is String && existingUnitData.trim().isNotEmpty) {
+      weightUnit = _normalizeUnit(existingUnitData.split(',').first);
     } else {
       // Prioridad 2: Si no hay datos en el log, usa la preferencia guardada
-      final prefs = await SharedPreferences.getInstance();
-      weightUnit = prefs.getString(kUnitPreferenceKey) ?? 'lb'; // Fallback a 'lb'
+      final String? preferredUnit = widget.loadPreferredUnit != null
+          ? await widget.loadPreferredUnit!()
+          : (await SharedPreferences.getInstance()).getString(kUnitPreferenceKey);
+      weightUnit = _normalizeUnit(preferredUnit);
     }
 
     // Asegura que el widget se reconstruya con la unidad correcta
-    if(mounted) {
+    if (mounted) {
       setState(() {
         _isUnitInitialized = true;
       });
@@ -1995,6 +1949,22 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
     _progressStatuses = List.generate(targetSeriesForRepFields, (_) => ProgressStatus.noData);
     _updateAllProgressStatuses();
   }
+
+  /// Parses and clamps series count to [0, 4], updating warning text and fields.
+  void _applySeriesCount(String rawSeries, AppLocalizations l10n) {
+    seriesCountFromInput = int.tryParse(rawSeries.trim()) ?? 0;
+    if (seriesCountFromInput > 4) {
+      seriesWarningText = l10n.training_set_recommend;
+      seriesCountFromInput = 4;
+    } else if (seriesCountFromInput < 0) {
+      seriesWarningText = l10n.training_set_error;
+      seriesCountFromInput = 0;
+    } else {
+      seriesWarningText = "";
+    }
+    _initializeSeriesSpecificFields();
+  }
+
   void _updateProgressStatus(int index) {
     if (widget.lastLog == null) {
       if (mounted) setState(() => _progressStatuses[index] = ProgressStatus.neutral);
@@ -2173,19 +2143,7 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
     setState(() {
       final String lastSeries = logToCopy['series']?.toString() ?? '0';
       seriesController.text = lastSeries;
-      seriesCountFromInput = int.tryParse(lastSeries.trim()) ?? 0;
-
-      if (seriesCountFromInput > 4) {
-        seriesWarningText = l10n.training_set_recommend;
-        seriesCountFromInput = 4;
-      } else if (seriesCountFromInput < 0) {
-        seriesWarningText = l10n.training_set_error;
-        seriesCountFromInput = 0;
-      } else {
-        seriesWarningText = "";
-      }
-
-      _initializeSeriesSpecificFields();
+      _applySeriesCount(lastSeries, l10n);
 
       notesController.text = logToCopy['notes']?.toString() ?? '';
 
@@ -2671,25 +2629,9 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
                         // Si el validador retorna un error, TextFormField usará errorBorder, errorStyle, etc.
                       ),
                       onChanged: (value) {
-                        final l10n = AppLocalizations.of(
-                            context)!; // Obtén l10n aquí
+                        final l10n = AppLocalizations.of(context);
                         setState(() {
-                          seriesCountFromInput = int.tryParse(value.trim()) ??
-                              0;
-
-                          if (seriesCountFromInput >
-                              4) { // Límite que quieres restaurar
-                            seriesWarningText = l10n.training_set_recommend;
-                            seriesCountFromInput = 4; // Limitar a 4 campos
-                          } else if (seriesCountFromInput < 0) {
-                            seriesWarningText = l10n.training_set_error;
-                            seriesCountFromInput =
-                            0;
-                          } else {
-                            seriesWarningText =
-                            "";
-                          }
-                          _initializeSeriesSpecificFields(); // Ahora esta función solo prepara los campos
+                          _applySeriesCount(value, l10n);
                         });
                       },
                       validator: (value) {
@@ -2909,7 +2851,7 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
                   );
                 }),
                 SizedBox(height: 8),
-                LogRecordTable(log: widget.lastLog!),
+                ExerciseLogTable.history(log: widget.lastLog!),
                 SizedBox(height: 24),
               ] else ...[
                 Text(l10n.training_register,
@@ -3105,7 +3047,7 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
                           ],
                         ),
                         const SizedBox(height: 8),
-                        LogRecordTable(log: log),
+                        ExerciseLogTable.history(log: log),
                       ],
                     );
                   },
@@ -3236,108 +3178,6 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
           ],
         ],
       ),
-    );
-  }
-}
-
-class LogRecordTable extends StatelessWidget {
-  final Map<String, dynamic> log;
-
-  const LogRecordTable({
-    Key? key,
-    required this.log,
-  }) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context)!;
-
-    final int seriesCount = int.tryParse(log['series']?.toString() ?? '0') ?? 0;
-    final List<String> reps = (log['reps']?.toString() ?? '').split(',');
-    final List<String> weights = (log['weight']?.toString() ?? '').split(',');
-    final List<String> units = (log['weightUnit']?.toString() ?? '').split(',');
-    final String notes = log['notes']?.toString() ?? '';
-
-    const TextStyle whiteBoldTextStyle = TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13);
-    const TextStyle whiteTextStyle = TextStyle(color: Colors.white, fontSize: 13);
-
-    List<TableRow> rows = [
-      TableRow(
-        decoration: BoxDecoration(color: theme.colorScheme.surfaceVariant.withOpacity(0.2)),
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
-            child: Text(l10n.serie, style: whiteBoldTextStyle, textAlign: TextAlign.center),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
-            child: Text('Reps', style: whiteBoldTextStyle, textAlign: TextAlign.center),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
-            child: Text(l10n.weight, style: whiteBoldTextStyle, textAlign: TextAlign.center),
-          ),
-        ],
-      ),
-    ];
-
-    for (int i = 0; i < seriesCount; i++) {
-      // Determina la unidad para esta serie específica
-      String unitForSet = 'lb'; // Fallback por defecto
-      if (i < units.length && units[i].trim().isNotEmpty) {
-        unitForSet = units[i].trim();
-      } else if (units.isNotEmpty && units[0].trim().isNotEmpty) {
-        unitForSet = units[0].trim();
-      }
-
-      rows.add(TableRow(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 4.0),
-            child: Text('${i + 1}', style: whiteTextStyle, textAlign: TextAlign.center),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 4.0),
-            child: Text(i < reps.length ? reps[i].trim() : '-', style: whiteTextStyle, textAlign: TextAlign.center),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 4.0),
-            child: Text(
-              '${i < weights.length ? weights[i].trim() : '-'} $unitForSet',
-              textAlign: TextAlign.center,
-              style: whiteTextStyle,
-            ),
-          ),
-        ],
-      ));
-    }
-
-    if (seriesCount == 0) {
-      rows.add(TableRow(children: [
-        Padding(padding: const EdgeInsets.all(6.0), child: Text('-', style: whiteTextStyle, textAlign: TextAlign.center)),
-        Padding(padding: const EdgeInsets.all(6.0), child: Text('-', style: whiteTextStyle, textAlign: TextAlign.center)),
-        Padding(padding: const EdgeInsets.all(6.0), child: Text('-', style: whiteTextStyle, textAlign: TextAlign.center)),
-      ]));
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Table(
-          border: TableBorder.all(color: theme.primaryColor, width: 1.0),
-          columnWidths: const {
-            0: FlexColumnWidth(0.8),
-            1: FlexColumnWidth(1.2),
-            2: FlexColumnWidth(1.8),
-          },
-          children: rows,
-        ),
-        if (notes.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text("${l10n.notes} $notes", style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Colors.white70)),
-        ]
-      ],
     );
   }
 }

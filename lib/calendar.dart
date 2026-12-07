@@ -6,7 +6,9 @@ import '../database/database_helper.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import '../training_screen.dart';
 import '../utils/localization_utils.dart';
+import '../utils/duration_formatter.dart';
 import 'widgets/app_bottom_nav_bar.dart';
+import 'widgets/exercise_log_table.dart';
 
 
 
@@ -24,20 +26,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
   DateTime? _selectedDay;
   Map<DateTime, List<dynamic>> _events = {};
   List<Map<String, dynamic>> _selectedDaySessions = []; // Almacenará las sesiones del día
-
-  //Duracion del entrenamiento
-  String _formatDuration(int? totalSeconds) {
-    if (totalSeconds == null || totalSeconds < 0) {
-      return '--:--:--';
-    }
-    final duration = Duration(seconds: totalSeconds);
-    String twoDigits(int n) => n.toString().padLeft(2, '0');
-    String hours = twoDigits(duration.inHours);
-    String minutes = twoDigits(duration.inMinutes.remainder(60));
-    String seconds = twoDigits(duration.inSeconds.remainder(60));
-    return "$hours:$minutes:$seconds";
-  }
-
 
   @override
   void initState() {
@@ -162,75 +150,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   // Diálogo de acciones para una SESIÓN COMPLETA
 
-
-  Widget _buildExerciseTableForCalendar(Map<String, dynamic> log, BuildContext context) {
-    final theme = Theme.of(context);
-    final int seriesCount = int.tryParse(log['series']?.toString() ?? '0') ?? 0;
-    final List<String> reps = (log['reps']?.toString() ?? '').split(',');
-    final List<String> weights = (log['weight']?.toString() ?? '').split(',');
-    final List<String> units = (log['weightUnit']?.toString() ?? '').split(',');
-    final String notes = log['notes']?.toString() ?? '';
-    final l10n = AppLocalizations.of(context)!;
-
-
-    List<TableRow> rows = [
-      TableRow(
-        decoration: BoxDecoration(color: theme.colorScheme.onSurface.withOpacity(0.08)),
-        children: [
-          Padding(padding: const EdgeInsets.symmetric(vertical: 7.0, horizontal: 5.0), child: Text(l10n.serie, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5), textAlign: TextAlign.center)),
-          Padding(padding: const EdgeInsets.symmetric(vertical: 7.0, horizontal: 5.0), child: Text("Reps", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5), textAlign: TextAlign.center)),
-          Padding(padding: const EdgeInsets.symmetric(vertical: 7.0, horizontal: 5.0), child: Text(l10n.weight, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5), textAlign: TextAlign.center)),
-        ],
-      ),
-    ];
-
-    for (int i = 0; i < seriesCount; i++) {
-      rows.add(TableRow(
-        children: [
-          Padding(padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 5.0), child: Text('${i + 1}', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5))),
-          Padding(padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 5.0), child: Text(i < reps.length ? reps[i].trim() : '-', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5))),
-          Padding(padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 5.0), child: Text(
-              (i < weights.length ? weights[i].trim() : '-') + " " + (i < units.length ? units[i].trim() : (units.isNotEmpty ? units[0].trim() : 'lb')),
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5)
-          )),
-        ],
-      ));
-    }
-    if (seriesCount == 0) {
-      rows.add(TableRow(children: [
-        Padding(padding: const EdgeInsets.all(6.0), child: Text('-', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5))),
-        Padding(padding: const EdgeInsets.all(6.0), child: Text('-', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5))),
-        Padding(padding: const EdgeInsets.all(6.0), child: Text('-', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5))),
-      ]));
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Table(
-          // Asegurar que todos los bordes (internos y externos) sean visibles y amarillos.
-          // Cambiamos el width a 1.0 para mayor consistencia en el renderizado.
-          border: TableBorder.all(color: theme.primaryColor, width: 1.0), // Borde amarillo y más grueso
-          columnWidths: const {
-            0: FlexColumnWidth(0.8), // Serie
-            1: FlexColumnWidth(1.2), // Reps
-            2: FlexColumnWidth(1.8), // Peso
-          },
-          children: rows,
-        ),
-        if (notes.isNotEmpty) ...[
-          SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.only(left: 4.0, right: 4.0),
-            child: Text(
-              l10n.calendar_notes(notes),
-              style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: Colors.grey.shade400),
-            ),
-          )
-        ]
-      ],
-    );
-  }
   @override
   Widget build(BuildContext context) {
 
@@ -446,7 +365,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                   ),
                                 ),
                                 Text(
-                                  _formatDuration(durationInSeconds),
+                                  DurationFormatter.formatOptionalSeconds(durationInSeconds),
                                   style: TextStyle(
                                     fontSize: 14,
                                     color: Colors.grey.shade500,
@@ -494,7 +413,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                         // Tabla de detalles del ejercicio
                                         Padding(
                                           padding: const EdgeInsets.only(left: 8.0, right: 4.0), // Indentación para la tabla
-                                          child: _buildExerciseTableForCalendar(log, context),
+                                          child: ExerciseLogTable.calendar(log: log),
                                         ),
                                       ],
                                     ),
