@@ -10,14 +10,35 @@ import '../main.dart';
 import '../settings.dart';
 import '../training_screen.dart';
 
+enum AppNavTab { ai, calendar, diary, tips, settings }
+
 class AppBottomNavBar extends StatelessWidget {
-  // Esta variable nos dirá qué pantalla está activa para pintarla de blanco
+  // Indica el nombre de ruta activo (usado cuando se navega fuera del shell).
   final String? activeRoute;
 
+  // Indica el tab activo dentro del shell persistente de navegación principal.
+  final AppNavTab? activeTab;
 
-  const AppBottomNavBar({super.key, this.activeRoute});
+  // Callback opcional del shell persistente para cambiar de vista sin destruir el navbar.
+  final ValueChanged<AppNavTab>? onTabSelected;
 
-  // Widget reutilizable para crear cada botón
+  const AppBottomNavBar({
+    super.key,
+    this.activeRoute,
+    this.activeTab,
+    this.onTabSelected,
+  });
+
+  /// Ruta sin animación de zoom/deslizamiento para que la barra inferior nunca parpadee ni salte.
+  static PageRoute<T> buildInstantRoute<T>(Widget page, {String? name}) {
+    return PageRouteBuilder<T>(
+      settings: name != null ? RouteSettings(name: name) : null,
+      pageBuilder: (_, __, ___) => page,
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+    );
+  }
+
   Widget _buildNavItem({
     required BuildContext context,
     required IconData icon,
@@ -25,22 +46,40 @@ class AppBottomNavBar extends StatelessWidget {
     required bool isActive,
     required VoidCallback onPressed,
   }) {
-    // El color será blanco si está activo, de lo contrario, será el amarillo principal
-    final Color color = isActive ? Colors.white : Theme.of(context).primaryColor;
+    final Color color =
+        isActive ? Colors.white : Theme.of(context).primaryColor;
 
     return Expanded(
       child: TextButton(
         style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
         onPressed: onPressed,
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 24, color: color), // Aplica el color al ícono
-            const SizedBox(height: 4),
-            Text(label, style: TextStyle(fontSize: 12, color: color)), // Aplica el color al texto
+            Icon(icon, size: 22, color: color),
+            const SizedBox(height: 3),
+            SizedBox(
+              height: 16,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(fontSize: 12, color: color),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -49,101 +88,135 @@ class AppBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
+    final l10n = AppLocalizations.of(context);
     final myAppState = context.findAncestorStateOfType<MyAppState>();
     final bool isTrainingInProgress = TrainingScreen.isTrainingInProgress;
 
-    void navigate(BuildContext ctx, Widget page) {
-      if (isTrainingInProgress) {
-        if (page.runtimeType.toString() == 'AiScreen' && activeRoute == l10n.ai_title) return;
-        if (page.runtimeType.toString() == 'CalendarScreen' && activeRoute == l10n.calendar) return;
-        if (page.runtimeType.toString() == 'TipsExtrasScreen' && activeRoute == l10n.tipsAndExtras) return;
-        if (page.runtimeType.toString() == 'Settings' && activeRoute == l10n.settings_title) return;
-
-        Navigator.push(ctx, MaterialPageRoute(builder: (_) => page));
-      } else {
-        Navigator.pushReplacement(ctx, MaterialPageRoute(builder: (_) => page));
+    void navigateTab(AppNavTab tab, Widget Function() pageBuilder) {
+      if (onTabSelected != null && !isTrainingInProgress) {
+        if (activeTab == tab) return;
+        onTabSelected!(tab);
+        return;
       }
+
+      if (isTrainingInProgress) {
+        final route = buildInstantRoute<void>(pageBuilder());
+        // Si ya estamos en otro tab apilado sobre TrainingScreen, reemplazarlo evita acumular pila y saltos.
+        if (activeRoute == l10n.training_title) {
+          Navigator.push(context, route);
+        } else {
+          Navigator.pushReplacement(context, route);
+        }
+        return;
+      }
+
+      Navigator.pushReplacement(
+        context,
+        buildInstantRoute<void>(pageBuilder()),
+      );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
+    final bool isAiActive =
+        activeTab == AppNavTab.ai || activeRoute == l10n.ai_title;
+    final bool isCalendarActive =
+        activeTab == AppNavTab.calendar || activeRoute == l10n.calendar;
+    final bool isDiaryActive =
+        activeTab == AppNavTab.diary || activeRoute == l10n.diary;
+    final bool isTipsActive =
+        activeTab == AppNavTab.tips || activeRoute == l10n.tipsAndExtras;
+    final bool isSettingsActive =
+        activeTab == AppNavTab.settings || activeRoute == l10n.settings_title;
 
-          _buildNavItem(
-            context: context,
-            icon: Icons.auto_awesome,
-            label: l10n.ai_title,
-            isActive: activeRoute == l10n.ai_title,
-            onPressed: () {
-              if (activeRoute == l10n.ai_title) return;
-              navigate(context, const AiScreen());
-            },
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildNavItem(
+                context: context,
+                icon: Icons.auto_awesome,
+                label: l10n.ai_title,
+                isActive: isAiActive,
+                onPressed: () {
+                  if (isAiActive) return;
+                  navigateTab(AppNavTab.ai, () => const AiScreen());
+                },
+              ),
+              _buildNavItem(
+                context: context,
+                icon: Icons.calendar_month,
+                label: l10n.calendar,
+                isActive: isCalendarActive,
+                onPressed: () {
+                  if (isCalendarActive) return;
+                  navigateTab(AppNavTab.calendar, () => const CalendarScreen());
+                },
+              ),
+              if (isTrainingInProgress)
+                _buildNavItem(
+                  context: context,
+                  icon: Icons.fitness_center,
+                  label: l10n.training_title,
+                  isActive: activeRoute == l10n.training_title,
+                  onPressed: () {
+                    if (activeRoute == l10n.training_title) return;
+                    Navigator.of(context).popUntil(
+                      (route) =>
+                          route.settings.name == 'TrainingScreen' ||
+                          route.isFirst,
+                    );
+                  },
+                )
+              else
+                _buildNavItem(
+                  context: context,
+                  icon: Icons.home_rounded,
+                  label: l10n.diary,
+                  isActive: isDiaryActive,
+                  onPressed: () {
+                    if (isDiaryActive) return;
+                    if (onTabSelected != null) {
+                      onTabSelected!(AppNavTab.diary);
+                    } else if (myAppState != null) {
+                      Navigator.pushReplacement(
+                        context,
+                        buildInstantRoute<void>(
+                          HomeScreen(onLocaleChange: myAppState.setLocale),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              _buildNavItem(
+                context: context,
+                icon: Icons.lightbulb,
+                label: l10n.tipsAndExtras,
+                isActive: isTipsActive,
+                onPressed: () {
+                  if (isTipsActive) return;
+                  navigateTab(AppNavTab.tips, () => const TipsExtrasScreen());
+                },
+              ),
+              _buildNavItem(
+                context: context,
+                icon: Icons.settings,
+                label: l10n.settings_title,
+                isActive: isSettingsActive,
+                onPressed: () {
+                  if (isSettingsActive || myAppState == null) return;
+                  navigateTab(
+                    AppNavTab.settings,
+                    () => Settings(onLocaleChange: myAppState.setLocale),
+                  );
+                },
+              ),
+            ],
           ),
-          _buildNavItem(
-            context: context,
-            icon: Icons.calendar_month,
-            label: l10n.calendar,
-            isActive: activeRoute == l10n.calendar,
-            onPressed: () {
-              if (activeRoute == l10n.calendar) return;
-              navigate(context, const CalendarScreen());
-            },
-          ),
-          if (isTrainingInProgress)
-            _buildNavItem(
-              context: context,
-              icon: Icons.fitness_center,
-              label: l10n.training_title,
-              isActive: activeRoute == l10n.training_title,
-              onPressed: () {
-                if (activeRoute == l10n.training_title) return;
-
-                Navigator.of(context).popUntil(
-                        (route) => route.settings.name == 'TrainingScreen' || route.isFirst
-                );
-              },
-            )
-          else
-            _buildNavItem(
-              context: context,
-              icon: Icons.home_rounded,
-              label: l10n.diary,
-              isActive: activeRoute == l10n.diary,
-              onPressed: () {
-                if (activeRoute == l10n.diary || myAppState == null) return;
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => HomeScreen(onLocaleChange: myAppState.setLocale)),
-                );
-              },
-            ),
-          _buildNavItem(
-            context: context,
-            icon: Icons.lightbulb,
-            label: l10n.tipsAndExtras,
-            isActive: activeRoute == l10n.tipsAndExtras,
-            onPressed: () {
-              if (activeRoute == l10n.tipsAndExtras) return;
-              navigate(context, const TipsExtrasScreen());
-            },
-          ),
-          _buildNavItem(
-            context: context,
-            icon: Icons.settings,
-            label: l10n.settings_title,
-            isActive: activeRoute == l10n.settings_title,
-            onPressed: () {
-              if (activeRoute == l10n.settings_title) return;
-              if (myAppState != null) {
-                navigate(context, Settings(onLocaleChange: myAppState.setLocale));
-              }
-            },
-          ),
-        ],
+        ),
       ),
     );
   }

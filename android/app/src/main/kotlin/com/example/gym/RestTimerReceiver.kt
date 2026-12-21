@@ -24,6 +24,11 @@ class RestTimerReceiver : BroadcastReceiver() {
             when (action) {
                 RestTimerManager.ACTION_TIMER_EXPIRED -> {
                     val endTimeMs = intent.getLongExtra(RestTimerManager.EXTRA_END_TIME_MS, -1L)
+                    val durationOverride = if (intent.hasExtra(RestTimerManager.EXTRA_DURATION_SECONDS)) {
+                        intent.getIntExtra(RestTimerManager.EXTRA_DURATION_SECONDS, -1).takeIf { it > 0 }
+                    } else {
+                        null
+                    }
                     val hasShowExtra = intent.hasExtra(RestTimerManager.EXTRA_SHOW_NOTIFICATION)
                     val showNotifOverride = if (hasShowExtra) {
                         intent.getBooleanExtra(RestTimerManager.EXTRA_SHOW_NOTIFICATION, false)
@@ -33,15 +38,21 @@ class RestTimerReceiver : BroadcastReceiver() {
                     RestTimerManager.handleTimerCompleted(
                         context = context,
                         targetEndTimeMs = endTimeMs,
+                        durationSecondsOverride = durationOverride,
                         showNotificationOverride = showNotifOverride,
                         titleOverride = intent.getStringExtra(RestTimerManager.EXTRA_NOTIF_TITLE),
                         bodyOverride = intent.getStringExtra(RestTimerManager.EXTRA_NOTIF_BODY),
-                        stopLabelOverride = intent.getStringExtra(RestTimerManager.EXTRA_STOP_LABEL)
+                        stopLabelOverride = intent.getStringExtra(RestTimerManager.EXTRA_STOP_LABEL),
+                        restartLabelOverride = intent.getStringExtra(RestTimerManager.EXTRA_RESTART_LABEL)
                     )
                 }
 
                 RestTimerManager.ACTION_STOP_VIBRATION -> {
                     RestTimerManager.stopVibration(context, dismissNotification = true)
+                }
+
+                RestTimerManager.ACTION_RESTART_TIMER -> {
+                    RestTimerManager.restartTimerFromNotification(context)
                 }
 
                 RestTimerManager.ACTION_AUTO_STOP_VIBRATION -> {

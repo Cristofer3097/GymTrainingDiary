@@ -101,16 +101,19 @@ class TimerNotificationMessages {
   final String title;
   final String body;
   final String stopActionLabel;
+  final String restartActionLabel;
 
   const TimerNotificationMessages({
     required this.title,
     required this.body,
     required this.stopActionLabel,
+    this.restartActionLabel = 'Restart',
   });
 
   static const TimerNotificationMessages fallback = TimerNotificationMessages(
     title: 'Timer finished',
     body: 'The timer has finished.',
     stopActionLabel: 'Stop vibration',
+    restartActionLabel: 'Restart',
   );
 }

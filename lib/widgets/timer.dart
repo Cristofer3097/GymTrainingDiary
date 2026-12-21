@@ -56,6 +56,7 @@ class _CountdownTimerWidgetState extends State<CountdownTimerWidget>
         title: l10n.timer_notification_title,
         body: l10n.timer_notification_body,
         stopActionLabel: l10n.timer_stop_vibration,
+        restartActionLabel: l10n.timer_restart_action,
       ),
     );
   }

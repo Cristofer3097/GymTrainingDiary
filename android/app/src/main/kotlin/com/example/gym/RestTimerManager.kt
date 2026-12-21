@@ -35,6 +35,8 @@ object RestTimerManager {
     private const val KEY_NOTIF_TITLE = "notif_title"
     private const val KEY_NOTIF_BODY = "notif_body"
     private const val KEY_STOP_LABEL = "stop_label"
+    private const val KEY_RESTART_LABEL = "restart_label"
+    private const val KEY_DEFAULT_DURATION_SECONDS = "default_duration_seconds"
 
     private const val CHANNEL_ID = "rest_timer_finished_v2"
     private const val CHANNEL_NAME = "Timer"
@@ -45,7 +47,9 @@ object RestTimerManager {
     private const val STOP_ACTION_REQUEST_CODE = 4105
     private const val CONTENT_REQUEST_CODE = 4106
     private const val DELETE_REQUEST_CODE = 4107
+    private const val RESTART_ACTION_REQUEST_CODE = 4108
 
+    private const val DEFAULT_DURATION_SECONDS = 120
     private const val VIBRATION_DURATION_MS = 3_000L
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -53,46 +57,64 @@ object RestTimerManager {
 
     const val ACTION_TIMER_EXPIRED = "com.example.gym.ACTION_REST_TIMER_EXPIRED"
     const val ACTION_STOP_VIBRATION = "com.example.gym.ACTION_STOP_REST_VIBRATION"
+    const val ACTION_RESTART_TIMER = "com.example.gym.ACTION_RESTART_REST_TIMER"
     const val ACTION_AUTO_STOP_VIBRATION = "com.example.gym.ACTION_AUTO_STOP_REST_VIBRATION"
     const val ACTION_STATE_CHANGED = "com.example.gym.ACTION_REST_TIMER_STATE_CHANGED"
 
     const val EXTRA_END_TIME_MS = "extra_end_time_ms"
+    const val EXTRA_DURATION_SECONDS = "extra_duration_seconds"
     const val EXTRA_SHOW_NOTIFICATION = "extra_show_notification"
     const val EXTRA_NOTIF_TITLE = "extra_notif_title"
     const val EXTRA_NOTIF_BODY = "extra_notif_body"
     const val EXTRA_STOP_LABEL = "extra_stop_label"
+    const val EXTRA_RESTART_LABEL = "extra_restart_label"
     const val EXTRA_STOP_VIBRATION_ON_OPEN = "extra_stop_vibration_on_open"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     @Synchronized
+    fun syncDefaultDuration(context: Context, durationSeconds: Int) {
+        if (durationSeconds <= 0) return
+        prefs(context.applicationContext).edit()
+            .putInt(KEY_DEFAULT_DURATION_SECONDS, durationSeconds)
+            .commit()
+    }
+
+    @Synchronized
     fun scheduleAlarm(
         context: Context,
         endTimeEpochMs: Long,
+        durationSeconds: Int,
         showNotification: Boolean,
         title: String,
         body: String,
-        stopActionLabel: String
+        stopActionLabel: String,
+        restartActionLabel: String
     ) {
         val appContext = context.applicationContext
         cancelPendingAlarmOnly(appContext)
 
+        val safeDuration = durationSeconds.coerceAtLeast(1)
         prefs(appContext).edit()
             .putLong(KEY_SCHEDULED_END_MS, endTimeEpochMs)
+            .putInt(KEY_DEFAULT_DURATION_SECONDS, safeDuration)
             .putBoolean(KEY_SHOW_NOTIFICATION, showNotification)
             .putString(KEY_NOTIF_TITLE, title)
             .putString(KEY_NOTIF_BODY, body)
             .putString(KEY_STOP_LABEL, stopActionLabel)
+            .putString(KEY_RESTART_LABEL, restartActionLabel)
             .commit()
 
         val intent = Intent(appContext, RestTimerReceiver::class.java).apply {
             action = ACTION_TIMER_EXPIRED
             putExtra(EXTRA_END_TIME_MS, endTimeEpochMs)
+            putExtra(EXTRA_DURATION_SECONDS, safeDuration)
             putExtra(EXTRA_SHOW_NOTIFICATION, showNotification)
             putExtra(EXTRA_NOTIF_TITLE, title)
             putExtra(EXTRA_NOTIF_BODY, body)
             putExtra(EXTRA_STOP_LABEL, stopActionLabel)
+            putExtra(EXTRA_RESTART_LABEL, restartActionLabel)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -119,10 +141,12 @@ object RestTimerManager {
     fun handleTimerCompleted(
         context: Context,
         targetEndTimeMs: Long,
+        durationSecondsOverride: Int?,
         showNotificationOverride: Boolean?,
         titleOverride: String?,
         bodyOverride: String?,
-        stopLabelOverride: String?
+        stopLabelOverride: String?,
+        restartLabelOverride: String?
     ): Boolean {
         val appContext = context.applicationContext
         val sp = prefs(appContext)
@@ -134,6 +158,9 @@ object RestTimerManager {
 
         cancelPendingAlarmOnly(appContext)
 
+        val resolvedDuration = (durationSecondsOverride
+            ?: sp.getInt(KEY_DEFAULT_DURATION_SECONDS, DEFAULT_DURATION_SECONDS))
+            .coerceAtLeast(1)
         val resolvedShowNotif = showNotificationOverride
             ?: sp.getBoolean(KEY_SHOW_NOTIFICATION, false)
         val resolvedTitle = titleOverride
@@ -145,6 +172,9 @@ object RestTimerManager {
         val resolvedStopLabel = stopLabelOverride
             ?: sp.getString(KEY_STOP_LABEL, "Stop vibration")
             ?: "Stop vibration"
+        val resolvedRestartLabel = restartLabelOverride
+            ?: sp.getString(KEY_RESTART_LABEL, "Restart")
+            ?: "Restart"
 
         val canNotify = resolvedShowNotif && hasNotificationPermission(appContext)
         val startedVibration = startVibration(appContext)
@@ -154,6 +184,7 @@ object RestTimerManager {
         sp.edit()
             .putLong(KEY_LAST_HANDLED_END_MS, targetEndTimeMs)
             .putLong(KEY_SCHEDULED_END_MS, -1L)
+            .putInt(KEY_DEFAULT_DURATION_SECONDS, resolvedDuration)
             .putBoolean(KEY_IS_VIBRATING, startedVibration)
             .putLong(KEY_VIBRATION_END_MS, vibrationEndMs)
             .commit()
@@ -167,7 +198,8 @@ object RestTimerManager {
                 appContext,
                 title = resolvedTitle,
                 body = resolvedBody,
-                stopActionLabel = resolvedStopLabel
+                stopActionLabel = resolvedStopLabel,
+                restartActionLabel = resolvedRestartLabel
             )
         }
 
@@ -176,41 +208,62 @@ object RestTimerManager {
     }
 
     @Synchronized
+    fun restartTimerFromNotification(context: Context) {
+        val appContext = context.applicationContext
+        val sp = prefs(appContext)
+        clearVibrationState(appContext, dismissNotification = true)
+
+        val durationSeconds =
+            sp.getInt(KEY_DEFAULT_DURATION_SECONDS, DEFAULT_DURATION_SECONDS).coerceAtLeast(1)
+        val showNotification = sp.getBoolean(KEY_SHOW_NOTIFICATION, true)
+        val title = sp.getString(KEY_NOTIF_TITLE, "Timer finished") ?: "Timer finished"
+        val body = sp.getString(KEY_NOTIF_BODY, "The timer has finished.")
+            ?: "The timer has finished."
+        val stopLabel = sp.getString(KEY_STOP_LABEL, "Stop vibration") ?: "Stop vibration"
+        val restartLabel = sp.getString(KEY_RESTART_LABEL, "Restart") ?: "Restart"
+
+        val newEndTimeMs = System.currentTimeMillis() + (durationSeconds * 1000L)
+        scheduleAlarm(
+            context = appContext,
+            endTimeEpochMs = newEndTimeMs,
+            durationSeconds = durationSeconds,
+            showNotification = showNotification,
+            title = title,
+            body = body,
+            stopActionLabel = stopLabel,
+            restartActionLabel = restartLabel
+        )
+        notifyFlutterStateChanged(appContext)
+    }
+
+    @Synchronized
     fun stopVibration(context: Context, dismissNotification: Boolean = true) {
         val appContext = context.applicationContext
-        cancelAutoStopCallbacks(appContext)
-
-        val vibrator = getVibrator(appContext)
-        vibrator?.cancel()
-
-        prefs(appContext).edit()
-            .putBoolean(KEY_IS_VIBRATING, false)
-            .putLong(KEY_VIBRATION_END_MS, -1L)
-            .commit()
-
-        if (dismissNotification) {
-            val notificationManager =
-                appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            notificationManager.cancel(NOTIFICATION_ID)
-        }
-
+        clearVibrationState(appContext, dismissNotification = dismissNotification)
         notifyFlutterStateChanged(appContext)
     }
 
     @Synchronized
     fun handleAutoStopTimeout(context: Context) {
         val appContext = context.applicationContext
-        cancelAutoStopCallbacks(appContext)
+        clearVibrationState(appContext, dismissNotification = false)
+        notifyFlutterStateChanged(appContext)
+    }
 
-        val vibrator = getVibrator(appContext)
-        vibrator?.cancel()
+    private fun clearVibrationState(context: Context, dismissNotification: Boolean) {
+        cancelAutoStopCallbacks(context)
+        getVibrator(context)?.cancel()
 
-        prefs(appContext).edit()
+        prefs(context).edit()
             .putBoolean(KEY_IS_VIBRATING, false)
             .putLong(KEY_VIBRATION_END_MS, -1L)
             .commit()
 
-        notifyFlutterStateChanged(appContext)
+        if (dismissNotification) {
+            val notificationManager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.cancel(NOTIFICATION_ID)
+        }
     }
 
     @Synchronized
@@ -426,7 +479,8 @@ object RestTimerManager {
         context: Context,
         title: String,
         body: String,
-        stopActionLabel: String
+        stopActionLabel: String,
+        restartActionLabel: String
     ) {
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -475,6 +529,16 @@ object RestTimerManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val restartIntent = Intent(context, RestTimerReceiver::class.java).apply {
+            action = ACTION_RESTART_TIMER
+        }
+        val restartPendingIntent = PendingIntent.getBroadcast(
+            context,
+            RESTART_ACTION_REQUEST_CODE,
+            restartIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(context, CHANNEL_ID)
         } else {
@@ -497,23 +561,46 @@ object RestTimerManager {
             builder.setPriority(Notification.PRIORITY_HIGH)
         }
 
-        val stopAction = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        builder.addAction(
+            buildNotificationAction(
+                context = context,
+                iconResId = android.R.drawable.ic_menu_close_clear_cancel,
+                label = stopActionLabel,
+                pendingIntent = stopPendingIntent
+            )
+        )
+        builder.addAction(
+            buildNotificationAction(
+                context = context,
+                iconResId = android.R.drawable.ic_menu_rotate,
+                label = restartActionLabel,
+                pendingIntent = restartPendingIntent
+            )
+        )
+
+        notificationManager.notify(NOTIFICATION_ID, builder.build())
+    }
+
+    private fun buildNotificationAction(
+        context: Context,
+        iconResId: Int,
+        label: String,
+        pendingIntent: PendingIntent
+    ): Notification.Action {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Notification.Action.Builder(
-                Icon.createWithResource(context, android.R.drawable.ic_menu_close_clear_cancel),
-                stopActionLabel,
-                stopPendingIntent
+                Icon.createWithResource(context, iconResId),
+                label,
+                pendingIntent
             ).build()
         } else {
             @Suppress("DEPRECATION")
             Notification.Action.Builder(
-                android.R.drawable.ic_menu_close_clear_cancel,
-                stopActionLabel,
-                stopPendingIntent
+                iconResId,
+                label,
+                pendingIntent
             ).build()
         }
-        builder.addAction(stopAction)
-
-        notificationManager.notify(NOTIFICATION_ID, builder.build())
     }
 
     private fun notifyFlutterStateChanged(context: Context) {

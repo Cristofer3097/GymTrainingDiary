@@ -18,6 +18,7 @@ import 'package:diacritic/diacritic.dart';
 import 'widgets/stopwatch.dart';
 import 'widgets/app_bottom_nav_bar.dart';
 import 'widgets/exercise_log_table.dart';
+import '../controllers/rest_timer_controller.dart';
 import '../widgets/timer.dart';
 
 enum ChartMetric { weight, reps }
@@ -28,12 +29,23 @@ class TrainingScreen extends StatefulWidget {
   final List<Map<String, dynamic>>? initialExercises;
   final String? templateName;
   final Map<String, dynamic>? sessionToEdit;
+  final RestTimerController? timerController;
+  final Future<void> Function(
+    String title,
+    String sessionDateTimeStr,
+    int? finalDuration,
+    List<Map<String, dynamic>> exercises,
+  )? onSaveSession;
+  final Future<List<Map<String, dynamic>>> Function()? loadCategories;
 
   const TrainingScreen({
     Key? key,
     this.initialExercises,
     this.templateName,
     this.sessionToEdit,
+    this.timerController,
+    this.onSaveSession,
+    this.loadCategories,
   }) : super(key: key);
 
   @override
@@ -50,6 +62,9 @@ class _TrainingScreenState extends State<TrainingScreen> {
   DateTime? _startTime;
   Timer? _uiUpdateTimer;
   Duration _staticDurationForEditing = Duration.zero;
+
+  RestTimerController get _timerController =>
+      widget.timerController ?? RestTimerController.instance;
 
   void _removeExerciseFromTraining(int index) {
 
@@ -178,18 +193,19 @@ class _TrainingScreenState extends State<TrainingScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _loadAvailableExercises() async {
-    final l10n = AppLocalizations.of(context)!;
     final db = DatabaseHelper.instance;
     debugPrint("Cargando ejercicios disponibles desde DB...");
-
 
     List<Map<String, dynamic>> exercisesFromDb;
     try {
       // getCategories fetches all exercises, both predefined and user-created
-      exercisesFromDb = await db.getCategories(); //
+      exercisesFromDb = widget.loadCategories != null
+          ? await widget.loadCategories!()
+          : await db.getCategories(); //
     } catch (e) {
       debugPrint("Error cargando ejercicios de la DB: $e");
       if (mounted) {
+        final l10n = AppLocalizations.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(l10n.training_db_error(e.toString())),
@@ -330,6 +346,8 @@ class _TrainingScreenState extends State<TrainingScreen> {
     final l10n = AppLocalizations.of(context)!;
 
     if (selectedExercises.isEmpty && !_didDataChange) {
+      await _timerController.reset();
+      if (!mounted) return false;
       TrainingScreen.isTrainingInProgress = false;
       Navigator.of(context).pop(false);
       return false;
@@ -352,6 +370,8 @@ class _TrainingScreenState extends State<TrainingScreen> {
       ),
     );
     if (result == true) {
+      await _timerController.reset();
+      if (!mounted) return false;
       TrainingScreen.isTrainingInProgress = false;
       Navigator.of(context).pop(_didDataChange);
       return false;
@@ -587,47 +607,58 @@ class _TrainingScreenState extends State<TrainingScreen> {
       final String currentSessionTitle = trainingTitle;
 
       try {
-        int sessionId;
-        String sessionDateTimeStr;
-        int? finalDuration;
+        final String sessionDateTimeStr = widget.sessionToEdit != null
+            ? widget.sessionToEdit!['session_dateTime'].toString()
+            : DateTime.now().toIso8601String();
+        final int? finalDuration = widget.sessionToEdit != null
+            ? widget.sessionToEdit!['duration'] as int?
+            : durationInSeconds;
 
-        if (widget.sessionToEdit != null) {
-          // los datos de la sesión original
-          sessionId = widget.sessionToEdit!['id'] as int;
-          sessionDateTimeStr = widget.sessionToEdit!['session_dateTime']; // <-- Usamos la fecha original
-          finalDuration = widget.sessionToEdit!['duration'] as int?;
-
-
-          // Actualizamos el título si ha cambiado
-          await db.updateTrainingSession(sessionId, currentSessionTitle, sessionDateTimeStr, finalDuration);
-          // Borramos los logs antiguos para reinsertar los nuevos (actualizados)
-          await db.clearExerciseLogsForSession(sessionId);
-          print("Sesión ID $sessionId actualizada.");
-
+        if (widget.onSaveSession != null) {
+          await widget.onSaveSession!(
+            currentSessionTitle,
+            sessionDateTimeStr,
+            finalDuration,
+            selectedExercises,
+          );
         } else {
-          // Creamos una nueva sesión con la fecha actual
-          sessionDateTimeStr = DateTime.now().toIso8601String();
-          finalDuration = durationInSeconds;
-          sessionId = await db.insertTrainingSession(currentSessionTitle, sessionDateTimeStr, finalDuration);
-          print("Nueva sesión guardada con ID: $sessionId y duración: $finalDuration segs");
+          int sessionId;
+
+          if (widget.sessionToEdit != null) {
+            // los datos de la sesión original
+            sessionId = widget.sessionToEdit!['id'] as int;
+
+            // Actualizamos el título si ha cambiado
+            await db.updateTrainingSession(sessionId, currentSessionTitle, sessionDateTimeStr, finalDuration);
+            // Borramos los logs antiguos para reinsertar los nuevos (actualizados)
+            await db.clearExerciseLogsForSession(sessionId);
+            print("Sesión ID $sessionId actualizada.");
+
+          } else {
+            // Creamos una nueva sesión con la fecha actual
+            sessionId = await db.insertTrainingSession(currentSessionTitle, sessionDateTimeStr, finalDuration);
+            print("Nueva sesión guardada con ID: $sessionId y duración: $finalDuration segs");
+          }
+
+          // Insertamos los registros de ejercicios (ya sean nuevos o actualizados)
+          for (final exercise in selectedExercises) {
+            String repsForDb = (exercise['reps'] as List? ?? []).join(',');
+            String weightForDb = exercise['weight']?.toString() ?? '';
+            String unitsForDb = exercise['weightUnit']?.toString() ?? '';
+
+            await db.insertExerciseLogWithSessionId({
+              'exercise_name': exercise['name'],
+              'dateTime': sessionDateTimeStr,
+              'series': exercise['series']?.toString() ?? '',
+              'reps': repsForDb,
+              'weight': weightForDb,
+              'weightUnit': unitsForDb,
+              'notes': exercise['notes']?.toString() ?? '',
+            }, sessionId);
+          }
         }
 
-        // Insertamos los registros de ejercicios (ya sean nuevos o actualizados)
-        for (final exercise in selectedExercises) {
-          String repsForDb = (exercise['reps'] as List? ?? []).join(',');
-          String weightForDb = exercise['weight']?.toString() ?? '';
-          String unitsForDb = exercise['weightUnit']?.toString() ?? '';
-
-          await db.insertExerciseLogWithSessionId({
-            'exercise_name': exercise['name'],
-            'dateTime': sessionDateTimeStr,
-            'series': exercise['series']?.toString() ?? '',
-            'reps': repsForDb,
-            'weight': weightForDb,
-            'weightUnit': unitsForDb,
-            'notes': exercise['notes']?.toString() ?? '',
-          }, sessionId);
-        }
+        await _timerController.reset();
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -774,6 +805,12 @@ class _TrainingScreenState extends State<TrainingScreen> {
   }
 
   @override
+  void dispose() {
+    _uiUpdateTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     Duration displayDuration;
@@ -846,11 +883,11 @@ class _TrainingScreenState extends State<TrainingScreen> {
                       ),
 
               // --- DERECHA TEMPORIZADOR ---
-              const Flexible(
+              Flexible(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
-                  child: CountdownTimerWidget(),
+                  child: CountdownTimerWidget(controller: _timerController),
                 ),
               ),
             ],

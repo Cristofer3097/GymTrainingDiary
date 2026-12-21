@@ -19,7 +19,9 @@ class ChatMessage {
 }
 
 class AiScreen extends StatefulWidget {
-  const AiScreen({super.key});
+  final bool showBottomNavBar;
+
+  const AiScreen({super.key, this.showBottomNavBar = true});
 
   @override
   State<AiScreen> createState() => _AiScreenState();
@@ -254,7 +256,9 @@ $userMessage
     return Scaffold(
       appBar: AppBar(title: Text(l10n.ai_title)
       ),
-      bottomNavigationBar: AppBottomNavBar(activeRoute: l10n.ai_title),
+      bottomNavigationBar: widget.showBottomNavBar
+          ? AppBottomNavBar(activeRoute: l10n.ai_title)
+          : null,
       body: Column(
         children: [
           // --- Lista de mensajes del chat ---

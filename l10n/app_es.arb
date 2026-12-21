@@ -27,6 +27,7 @@
   "timer": "Temporizador",
   "timer_config": "Configurar Temporizador",
   "timer_stop_vibration": "Detener vibración",
+  "timer_restart_action": "Reiniciar",
   "timer_notification_title": "¡Temporizador terminado!",
   "timer_notification_body": "El temporizador ha finalizado.",
   "addExercisesToTraining": "Añade ejercicios a tu entrenamiento.",

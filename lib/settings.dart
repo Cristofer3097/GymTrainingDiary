@@ -20,11 +20,15 @@ const String kUnitPreferenceKey = 'preferred_weight_unit';
 class Settings extends StatefulWidget {
   final void Function(Locale) onLocaleChange;
   final RestTimerController? timerController;
+  final bool showBottomNavBar;
+  final VoidCallback? onImportCompleted;
 
   const Settings({
     Key? key,
     required this.onLocaleChange,
     this.timerController,
+    this.showBottomNavBar = true,
+    this.onImportCompleted,
   }) : super(key: key);
 
   @override
@@ -32,8 +36,9 @@ class Settings extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
-  static const Color _switchActiveTrackBlue = Color(0xFF1A73E8);
-  static const Color _switchActiveThumbLight = Color(0xFFE8F0FE);
+  static const Color _switchActiveTrackYellow = Color(0xFFFFC107);
+  static const Color _switchActiveThumbLight = Color(0xFFFFF8E1);
+  static const Color _switchActiveCheckIcon = Color(0xFF9A6B00);
 
   bool _isLoading = false;
   String _loadingMessage = '';
@@ -444,7 +449,11 @@ class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.settings_import_success)));
-        Navigator.of(context).pop(true);
+        if (widget.onImportCompleted != null) {
+          widget.onImportCompleted!();
+        } else if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(true);
+        }
       }
 
     } catch (e) {
@@ -474,7 +483,9 @@ class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
       appBar: AppBar(
         title: Text(l10n.settings_title),
       ),
-      bottomNavigationBar: AppBottomNavBar(activeRoute: l10n.settings_title),
+      bottomNavigationBar: widget.showBottomNavBar
+          ? AppBottomNavBar(activeRoute: l10n.settings_title)
+          : null,
 
       body: _isLoading
           ? Center(
@@ -531,7 +542,7 @@ class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
               }),
               trackColor: WidgetStateProperty.resolveWith<Color?>((states) {
                 if (states.contains(WidgetState.selected)) {
-                  return _switchActiveTrackBlue;
+                  return _switchActiveTrackYellow;
                 }
                 return null;
               }),
@@ -539,7 +550,7 @@ class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
                 if (states.contains(WidgetState.selected)) {
                   return const Icon(
                     Icons.check,
-                    color: _switchActiveTrackBlue,
+                    color: _switchActiveCheckIcon,
                   );
                 }
                 return null;

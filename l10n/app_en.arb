@@ -27,6 +27,7 @@
   "timer": "Timer",
   "timer_config": "Set Timer",
   "timer_stop_vibration": "Stop vibration",
+  "timer_restart_action": "Restart",
   "timer_notification_title": "Timer finished",
   "timer_notification_body": "The timer has finished.",
   "addExercisesToTraining": "Add exercises to your training.",

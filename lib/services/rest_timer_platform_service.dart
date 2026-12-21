@@ -10,6 +10,7 @@ import '../models/rest_timer_state.dart';
 abstract class RestTimerPlatformService {
   Future<void> scheduleAlarm({
     required int endTimeEpochMs,
+    required int durationSeconds,
     required bool showNotification,
     required TimerNotificationMessages messages,
   });
@@ -18,9 +19,12 @@ abstract class RestTimerPlatformService {
 
   Future<RestTimerNativeSnapshot> completeTimerNow({
     required int endTimeEpochMs,
+    required int durationSeconds,
     required bool showNotification,
     required TimerNotificationMessages messages,
   });
+
+  Future<void> syncDefaultDuration(int durationSeconds);
 
   Future<void> stopVibration();
 
@@ -57,6 +61,7 @@ class AndroidMethodChannelRestTimerService implements RestTimerPlatformService {
   @override
   Future<void> scheduleAlarm({
     required int endTimeEpochMs,
+    required int durationSeconds,
     required bool showNotification,
     required TimerNotificationMessages messages,
   }) async {
@@ -64,10 +69,12 @@ class AndroidMethodChannelRestTimerService implements RestTimerPlatformService {
     try {
       await _channel.invokeMethod<void>('scheduleAlarm', {
         'endTimeEpochMs': endTimeEpochMs,
+        'durationSeconds': durationSeconds,
         'showNotification': showNotification,
         'title': messages.title,
         'body': messages.body,
         'stopActionLabel': messages.stopActionLabel,
+        'restartActionLabel': messages.restartActionLabel,
       });
     } on MissingPluginException {
       // Ignored in test / non-host environments.
@@ -87,6 +94,7 @@ class AndroidMethodChannelRestTimerService implements RestTimerPlatformService {
   @override
   Future<RestTimerNativeSnapshot> completeTimerNow({
     required int endTimeEpochMs,
+    required int durationSeconds,
     required bool showNotification,
     required TimerNotificationMessages messages,
   }) async {
@@ -98,16 +106,30 @@ class AndroidMethodChannelRestTimerService implements RestTimerPlatformService {
         'completeTimerNow',
         {
           'endTimeEpochMs': endTimeEpochMs,
+          'durationSeconds': durationSeconds,
           'showNotification': showNotification,
           'title': messages.title,
           'body': messages.body,
           'stopActionLabel': messages.stopActionLabel,
+          'restartActionLabel': messages.restartActionLabel,
         },
       );
       if (result == null) return const RestTimerNativeSnapshot();
       return RestTimerNativeSnapshot.fromMap(result);
     } on MissingPluginException {
       return const RestTimerNativeSnapshot();
+    }
+  }
+
+  @override
+  Future<void> syncDefaultDuration(int durationSeconds) async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('syncDefaultDuration', {
+        'durationSeconds': durationSeconds,
+      });
+    } on MissingPluginException {
+      // Ignored in test / non-host environments.
     }
   }
 

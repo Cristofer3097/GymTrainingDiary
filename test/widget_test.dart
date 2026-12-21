@@ -5,6 +5,7 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym/main.dart';
 import 'package:gym/training_screen.dart';
+import 'package:gym/widgets/app_bottom_nav_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -104,6 +105,103 @@ void main() {
       // Completing after dialog disposal must also not throw.
       completer.complete('kg');
       await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'MainNavigationShell keeps AppBottomNavBar mounted with fixed bounds across tabs',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({'user_preferred_language': 'es'});
+      await tester.binding.setSurfaceSize(const Size(340, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MyApp(
+          loadTemplates: () async => [],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final Element navElementBefore =
+          tester.element(find.byType(AppBottomNavBar));
+      final Rect navRectBefore = tester.getRect(find.byType(AppBottomNavBar));
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Tips y Extras'));
+      await tester.pumpAndSettle();
+      expect(
+        identical(navElementBefore, tester.element(find.byType(AppBottomNavBar))),
+        isTrue,
+      );
+      expect(tester.getRect(find.byType(AppBottomNavBar)), navRectBefore);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Configuración'));
+      await tester.pumpAndSettle();
+      expect(
+        identical(navElementBefore, tester.element(find.byType(AppBottomNavBar))),
+        isTrue,
+      );
+      expect(tester.getRect(find.byType(AppBottomNavBar)), navRectBefore);
+      expect(find.text('Notificaciones del temporizador'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Diario'));
+      await tester.pumpAndSettle();
+      expect(
+        identical(navElementBefore, tester.element(find.byType(AppBottomNavBar))),
+        isTrue,
+      );
+      expect(tester.getRect(find.byType(AppBottomNavBar)), navRectBefore);
+    },
+  );
+
+  testWidgets(
+    'Starting training keeps AppBottomNavBar fixed at identical bounds and icon baseline',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({'user_preferred_language': 'es'});
+      await tester.binding.setSurfaceSize(const Size(360, 720));
+      addTearDown(() {
+        TrainingScreen.isTrainingInProgress = false;
+        tester.binding.setSurfaceSize(null);
+      });
+
+      await tester.pumpWidget(
+        MyApp(
+          loadTemplates: () async => [],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final Rect homeNavRect = tester.getRect(find.byType(AppBottomNavBar));
+      final double homeIconTop =
+          tester.getTopLeft(find.byIcon(Icons.home_rounded)).dy;
+
+      await tester.tap(find.text('Iniciar Entrenamiento'));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.byType(TrainingScreen), findsOneWidget);
+      expect(tester.getRect(find.byType(AppBottomNavBar)), homeNavRect);
+      expect(
+        tester.getTopLeft(find.byIcon(Icons.fitness_center)).dy,
+        homeIconTop,
+      );
+      expect(
+        tester.getTopLeft(find.byIcon(Icons.auto_awesome)).dy,
+        homeIconTop,
+      );
+
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byType(AppBottomNavBar)), homeNavRect);
+      expect(tester.takeException(), isNull);
+
+      // Exit empty TrainingScreen back to HomeScreen to dispose its periodic timer cleanly.
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.getRect(find.byType(AppBottomNavBar)), homeNavRect);
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(tester.getRect(find.byType(AppBottomNavBar)), homeNavRect);
     },
   );
 }

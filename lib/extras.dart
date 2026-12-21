@@ -7,7 +7,10 @@ import 'widgets/app_bottom_nav_bar.dart';
 import 'widgets/section_title.dart';
 
 class TipsExtrasScreen extends StatelessWidget {
-  const TipsExtrasScreen({Key? key}) : super(key: key);
+  final bool showBottomNavBar;
+
+  const TipsExtrasScreen({Key? key, this.showBottomNavBar = true})
+      : super(key: key);
 
   // TODO: Reemplaza esta URL con la URL real de tu repositorio cuando esté lista
   final String _repositoryUrl = 'https://github.com/Cristofer3097/gym';
@@ -77,7 +80,9 @@ class TipsExtrasScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(l10n.tipsAndExtras),
       ),
-      bottomNavigationBar: AppBottomNavBar(activeRoute: l10n.tipsAndExtras),
+      bottomNavigationBar: showBottomNavBar
+          ? AppBottomNavBar(activeRoute: l10n.tipsAndExtras)
+          : null,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(

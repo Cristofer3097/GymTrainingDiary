@@ -9,6 +9,7 @@ import 'package:gym/services/notification_permission_service.dart';
 import 'package:gym/services/rest_timer_platform_service.dart';
 import 'package:gym/services/timer_preferences_service.dart';
 import 'package:gym/settings.dart';
+import 'package:gym/training_screen.dart';
 import 'package:gym/widgets/timer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -56,8 +57,10 @@ class _FakeRestTimerPlatformService implements RestTimerPlatformService {
   int cancelCalls = 0;
   int completeNowCalls = 0;
   int stopVibrationCalls = 0;
+  int? syncedDefaultDurationSeconds;
   bool? lastScheduledShowNotification;
   int? lastScheduledEndTimeMs;
+  int? lastScheduledDurationSeconds;
 
   RestTimerNativeSnapshot nativeState = const RestTimerNativeSnapshot();
 
@@ -79,6 +82,7 @@ class _FakeRestTimerPlatformService implements RestTimerPlatformService {
   @override
   Future<RestTimerNativeSnapshot> completeTimerNow({
     required int endTimeEpochMs,
+    required int durationSeconds,
     required bool showNotification,
     required TimerNotificationMessages messages,
   }) async {
@@ -101,17 +105,24 @@ class _FakeRestTimerPlatformService implements RestTimerPlatformService {
   @override
   Future<void> scheduleAlarm({
     required int endTimeEpochMs,
+    required int durationSeconds,
     required bool showNotification,
     required TimerNotificationMessages messages,
   }) async {
     scheduleCalls++;
     lastScheduledEndTimeMs = endTimeEpochMs;
+    lastScheduledDurationSeconds = durationSeconds;
     lastScheduledShowNotification = showNotification;
     nativeState = RestTimerNativeSnapshot(
       isVibrating: false,
       scheduledEndTimeMs: endTimeEpochMs,
       lastHandledEndTimeMs: nativeState.lastHandledEndTimeMs,
     );
+  }
+
+  @override
+  Future<void> syncDefaultDuration(int durationSeconds) async {
+    syncedDefaultDurationSeconds = durationSeconds;
   }
 
   @override
@@ -482,6 +493,7 @@ void main() {
         l10n.timer_notification_body,
         'El temporizador ha finalizado.',
       );
+      expect(l10n.timer_restart_action, 'Reiniciar');
 
       final switchFinder = find.byType(SwitchListTile);
       expect(switchFinder, findsOneWidget);
@@ -504,7 +516,190 @@ void main() {
 
       await tester.tap(switchFinder);
       await tester.pumpAndSettle();
-      expect(tester.widget<SwitchListTile>(switchFinder).value, true);
+      final updatedSwitch = tester.widget<SwitchListTile>(switchFinder);
+      expect(updatedSwitch.value, true);
+      expect(
+        updatedSwitch.trackColor?.resolve({WidgetState.selected}),
+        const Color(0xFFFFC107),
+      );
+
+      controller.dispose();
+      platform.dispose();
+    },
+  );
+
+  test(
+    'RestTimerController syncs countdown when notification Restart action fires in foreground or background',
+    () async {
+      DateTime fakeNow = DateTime.utc(2026, 1, 1, 12, 0, 0);
+      final prefs = _InMemoryTimerPrefsService(
+        defaultSeconds: 90,
+        notificationsEnabled: true,
+      );
+      final platform = _FakeRestTimerPlatformService();
+      final permissions = _FakeNotificationPermissionService(
+        status: NotificationPermissionStatus.granted,
+      );
+
+      final controller = RestTimerController(
+        prefsService: prefs,
+        platformService: platform,
+        permissionService: permissions,
+        nowProvider: () => fakeNow,
+      );
+
+      await controller.initialize();
+      expect(platform.syncedDefaultDurationSeconds, 90);
+
+      await controller.startOrPause();
+      expect(platform.lastScheduledDurationSeconds, 90);
+      final int firstEndMs = platform.lastScheduledEndTimeMs!;
+
+      // Background completion followed by tapping "Restart" in notification at 95s.
+      fakeNow = fakeNow.add(const Duration(seconds: 95));
+      final int restartedEndMs =
+          fakeNow.add(const Duration(seconds: 90)).millisecondsSinceEpoch;
+      platform.nativeState = RestTimerNativeSnapshot(
+        isVibrating: false,
+        scheduledEndTimeMs: restartedEndMs,
+        lastHandledEndTimeMs: firstEndMs,
+      );
+
+      // User returns 20s later: must follow restartedEndMs (70s left), not stale firstEndMs.
+      fakeNow = fakeNow.add(const Duration(seconds: 20));
+      await controller.onAppResumed();
+
+      expect(controller.state.isRunning, true);
+      expect(controller.state.isVibrating, false);
+      expect(controller.state.remainingSeconds, 70);
+      expect(controller.state.endTimeEpochMs, restartedEndMs);
+      expect(prefs.endTimeEpochMs, restartedEndMs);
+
+      // Now test native Restart broadcast arriving while app is in foreground.
+      fakeNow = fakeNow.add(const Duration(seconds: 75));
+      platform.emitNativeState(
+        RestTimerNativeSnapshot(
+          isVibrating: true,
+          scheduledEndTimeMs: null,
+          lastHandledEndTimeMs: restartedEndMs,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.state.isRunning, false);
+      expect(controller.state.isVibrating, true);
+
+      final int thirdEndMs =
+          fakeNow.add(const Duration(seconds: 90)).millisecondsSinceEpoch;
+      platform.emitNativeState(
+        RestTimerNativeSnapshot(
+          isVibrating: false,
+          scheduledEndTimeMs: thirdEndMs,
+          lastHandledEndTimeMs: restartedEndMs,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.state.isRunning, true);
+      expect(controller.state.isVibrating, false);
+      expect(controller.state.remainingSeconds, 90);
+      expect(controller.state.endTimeEpochMs, thirdEndMs);
+
+      controller.dispose();
+      platform.dispose();
+    },
+  );
+
+  testWidgets(
+    'TrainingScreen stops and resets active rest timer when finishing and saving workout',
+    (WidgetTester tester) async {
+      DateTime fakeNow = DateTime.utc(2026, 1, 1, 12, 0, 0);
+      final prefs = _InMemoryTimerPrefsService(
+        defaultSeconds: 90,
+        notificationsEnabled: true,
+      );
+      final platform = _FakeRestTimerPlatformService();
+      final permissions = _FakeNotificationPermissionService(
+        status: NotificationPermissionStatus.granted,
+      );
+      final controller = RestTimerController(
+        prefsService: prefs,
+        platformService: platform,
+        permissionService: permissions,
+        nowProvider: () => fakeNow,
+      );
+
+      bool didSaveCallback = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('es'),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => TrainingScreen(
+                        templateName: 'Rutina Test',
+                        initialExercises: const [
+                          {
+                            'id': 1,
+                            'name': 'Bench Press',
+                            'series': '1',
+                            'reps': ['10'],
+                            'weight': '50',
+                            'weightUnit': 'kg',
+                            'notes': '',
+                            'is_predefined': 1,
+                            'original_id': 0,
+                          },
+                        ],
+                        timerController: controller,
+                        loadCategories: () async => [],
+                        onSaveSession: (_, __, ___, ____) async {
+                          didSaveCallback = true;
+                        },
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      // Start countdown timer inside TrainingScreen.
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pump();
+
+      expect(controller.state.isRunning, true);
+      expect(prefs.endTimeEpochMs, isNotNull);
+      final int cancelCallsBeforeFinish = platform.cancelCalls;
+      final int stopCallsBeforeFinish = platform.stopVibrationCalls;
+
+      // Tap "Terminar y Guardar Entrenamiento" -> confirm "Sí, Guardar".
+      await tester.tap(find.text('Terminar y Guardar Entrenamiento'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Sí, Guardar'));
+      await tester.pumpAndSettle();
+
+      expect(didSaveCallback, true);
+      expect(TrainingScreen.isTrainingInProgress, false);
+      expect(controller.state.isRunning, false);
+      expect(controller.state.isVibrating, false);
+      expect(controller.state.remainingSeconds, 90);
+      expect(prefs.endTimeEpochMs, isNull);
+      expect(platform.cancelCalls, greaterThan(cancelCallsBeforeFinish));
+      expect(platform.stopVibrationCalls, greaterThan(stopCallsBeforeFinish));
 
       controller.dispose();
       platform.dispose();

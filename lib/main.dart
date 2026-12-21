@@ -1,3 +1,7 @@
+import 'ai_screen.dart';
+import 'calendar.dart';
+import 'extras.dart';
+import 'settings.dart';
 import 'package:flutter/material.dart';
 import 'training_screen.dart'; //
 import '../database/database_helper.dart'; //
@@ -195,7 +199,7 @@ class MyAppState extends State<MyApp> {
       localizationsDelegates: AppLocalizations.localizationsDelegates, // Usar el generado
       supportedLocales: AppLocalizations.supportedLocales,       // Usar el generado
       locale: _locale, // El locale actual del estado
-      home: HomeScreen(
+      home: MainNavigationShell(
         onLocaleChange: setLocale,
         loadTemplates: widget.loadTemplates,
       ),
@@ -203,15 +207,96 @@ class MyAppState extends State<MyApp> {
     );
   }
 }
+
+/// Contenedor raíz que mantiene fija la barra inferior entre pestañas sin parpadeos.
+class MainNavigationShell extends StatefulWidget {
+  final void Function(Locale) onLocaleChange;
+  final Future<List<Map<String, dynamic>>> Function()? loadTemplates;
+
+  const MainNavigationShell({
+    super.key,
+    required this.onLocaleChange,
+    this.loadTemplates,
+  });
+
+  @override
+  State<MainNavigationShell> createState() => _MainNavigationShellState();
+}
+
+class _MainNavigationShellState extends State<MainNavigationShell> {
+  AppNavTab _currentTab = AppNavTab.diary;
+  int _homeRefreshVersion = 0;
+
+  void _selectTab(AppNavTab tab) {
+    if (_currentTab == tab) return;
+    setState(() {
+      _currentTab = tab;
+    });
+  }
+
+  Widget _buildActiveScreen() {
+    switch (_currentTab) {
+      case AppNavTab.ai:
+        return const AiScreen(showBottomNavBar: false);
+      case AppNavTab.calendar:
+        return const CalendarScreen(showBottomNavBar: false);
+      case AppNavTab.diary:
+        return HomeScreen(
+          key: ValueKey('home_$_homeRefreshVersion'),
+          onLocaleChange: widget.onLocaleChange,
+          loadTemplates: widget.loadTemplates,
+          showBottomNavBar: false,
+        );
+      case AppNavTab.tips:
+        return const TipsExtrasScreen(showBottomNavBar: false);
+      case AppNavTab.settings:
+        return Settings(
+          onLocaleChange: widget.onLocaleChange,
+          showBottomNavBar: false,
+          onImportCompleted: () {
+            setState(() {
+              _homeRefreshVersion++;
+              _currentTab = AppNavTab.diary;
+            });
+          },
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _currentTab == AppNavTab.diary,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _currentTab != AppNavTab.diary) {
+          setState(() {
+            _currentTab = AppNavTab.diary;
+          });
+        }
+      },
+      child: Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: _buildActiveScreen(),
+        bottomNavigationBar: AppBottomNavBar(
+          activeTab: _currentTab,
+          onTabSelected: _selectTab,
+        ),
+      ),
+    );
+  }
+}
+
 // ---- WIDGET PRINCIPAL DE NAVEGACIÓN ----
 class HomeScreen extends StatefulWidget {
   final void Function(Locale) onLocaleChange;
   final Future<List<Map<String, dynamic>>> Function()? loadTemplates;
+  final bool showBottomNavBar;
 
   const HomeScreen({
     Key? key,
     required this.onLocaleChange,
     this.loadTemplates,
+    this.showBottomNavBar = true,
   }) : super(key: key);
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -252,7 +337,9 @@ class _HomeScreenState extends State<HomeScreen> {
         centerTitle: true, //
 
       ),
-      bottomNavigationBar: AppBottomNavBar(activeRoute: l10n.diary),
+      bottomNavigationBar: widget.showBottomNavBar
+          ? AppBottomNavBar(activeRoute: l10n.diary)
+          : null,
 
       body: Padding(
         padding: const EdgeInsets.all(16.0), //
@@ -267,9 +354,9 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: () async {
                 final result = await Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => const TrainingScreen(),
-                    settings: const RouteSettings(name: 'TrainingScreen'),
+                  AppBottomNavBar.buildInstantRoute<dynamic>(
+                    const TrainingScreen(),
+                    name: 'TrainingScreen',
                   ),
                 );
                 if (result == true) {
@@ -527,12 +614,12 @@ class _TemplatePreviewDialogState extends State<TemplatePreviewDialog> {
           onPressed: () async { //
             final dynamic trainingScreenResult = await Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (context) => TrainingScreen(
+              AppBottomNavBar.buildInstantRoute<dynamic>(
+                TrainingScreen(
                   initialExercises: widget.exercises,
                   templateName: currentName,
                 ),
-                settings: const RouteSettings(name: 'TrainingScreen'),
+                name: 'TrainingScreen',
               ),
             );
             if (Navigator.of(context).canPop()) {

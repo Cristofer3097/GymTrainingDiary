@@ -47,18 +47,22 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "scheduleAlarm" -> {
                     val endTimeMs = (call.argument<Number>("endTimeEpochMs"))?.toLong() ?: -1L
+                    val durationSeconds = (call.argument<Number>("durationSeconds"))?.toInt() ?: 120
                     val showNotification = call.argument<Boolean>("showNotification") ?: false
                     val title = call.argument<String>("title") ?: "Timer finished"
                     val body = call.argument<String>("body") ?: "The timer has finished."
                     val stopActionLabel = call.argument<String>("stopActionLabel") ?: "Stop vibration"
+                    val restartActionLabel = call.argument<String>("restartActionLabel") ?: "Restart"
                     if (endTimeMs > 0L) {
                         RestTimerManager.scheduleAlarm(
                             context = this,
                             endTimeEpochMs = endTimeMs,
+                            durationSeconds = durationSeconds,
                             showNotification = showNotification,
                             title = title,
                             body = body,
-                            stopActionLabel = stopActionLabel
+                            stopActionLabel = stopActionLabel,
+                            restartActionLabel = restartActionLabel
                         )
                     }
                     result.success(null)
@@ -71,19 +75,31 @@ class MainActivity : FlutterActivity() {
 
                 "completeTimerNow" -> {
                     val endTimeMs = (call.argument<Number>("endTimeEpochMs"))?.toLong() ?: -1L
+                    val durationSeconds = (call.argument<Number>("durationSeconds"))?.toInt()
                     val showNotification = call.argument<Boolean>("showNotification")
                     val title = call.argument<String>("title")
                     val body = call.argument<String>("body")
                     val stopActionLabel = call.argument<String>("stopActionLabel")
+                    val restartActionLabel = call.argument<String>("restartActionLabel")
                     RestTimerManager.handleTimerCompleted(
                         context = this,
                         targetEndTimeMs = endTimeMs,
+                        durationSecondsOverride = durationSeconds,
                         showNotificationOverride = showNotification,
                         titleOverride = title,
                         bodyOverride = body,
-                        stopLabelOverride = stopActionLabel
+                        stopLabelOverride = stopActionLabel,
+                        restartLabelOverride = restartActionLabel
                     )
                     result.success(RestTimerManager.getSnapshotMap(this))
+                }
+
+                "syncDefaultDuration" -> {
+                    val durationSeconds = (call.argument<Number>("durationSeconds"))?.toInt() ?: 0
+                    if (durationSeconds > 0) {
+                        RestTimerManager.syncDefaultDuration(this, durationSeconds)
+                    }
+                    result.success(null)
                 }
 
                 "stopVibration" -> {

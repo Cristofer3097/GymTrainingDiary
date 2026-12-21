@@ -49,4 +49,3 @@ app.*.map.json
 /android/app/release
 
 .env
-.env

@@ -84,7 +84,10 @@ class RestTimerController extends ChangeNotifier {
     }
 
     final int? effectiveEndMs =
-        savedEndMs ?? nativeSnapshot.scheduledEndTimeMs;
+        nativeSnapshot.scheduledEndTimeMs ?? savedEndMs;
+
+    await _platformService.syncDefaultDuration(defaultSeconds);
+    if (_disposed) return;
 
     final bool wasInitialized = _hasInitialized;
     _hasInitialized = true;
@@ -114,7 +117,7 @@ class RestTimerController extends ChangeNotifier {
       defaultSeconds: _state.initialSeconds,
       notificationsEnabled: notificationsEnabled,
       effectiveEndMs:
-          _state.endTimeEpochMs ?? nativeSnapshot.scheduledEndTimeMs,
+          nativeSnapshot.scheduledEndTimeMs ?? _state.endTimeEpochMs,
       nativeSnapshot: nativeSnapshot,
       keepExistingIdleRemaining: true,
     );
@@ -176,6 +179,7 @@ class RestTimerController extends ChangeNotifier {
 
     await _platformService.scheduleAlarm(
       endTimeEpochMs: endMs,
+      durationSeconds: _state.initialSeconds,
       showNotification: showNotification,
       messages: _messages,
     );
@@ -213,6 +217,7 @@ class RestTimerController extends ChangeNotifier {
     if (seconds <= 0 || _disposed) return;
 
     await _prefsService.setDefaultSeconds(seconds);
+    await _platformService.syncDefaultDuration(seconds);
     if (_disposed) return;
 
     final int nextRemaining =
@@ -291,6 +296,25 @@ class RestTimerController extends ChangeNotifier {
   void _handleNativeSnapshot(RestTimerNativeSnapshot snapshot) {
     if (_disposed) return;
 
+    final int? scheduledEndMs = snapshot.scheduledEndTimeMs;
+    if (scheduledEndMs != null && scheduledEndMs != _state.endTimeEpochMs) {
+      final int remainingMs = scheduledEndMs - _now().millisecondsSinceEpoch;
+      if (remainingMs > 0) {
+        final int remainingSeconds = math.max(1, (remainingMs / 1000).ceil());
+        unawaited(_prefsService.setEndTimeEpochMs(scheduledEndMs));
+        _updateState(
+          _state.copyWith(
+            isRunning: true,
+            isVibrating: false,
+            remainingSeconds: remainingSeconds,
+            endTimeEpochMs: scheduledEndMs,
+          ),
+        );
+        _startTicker();
+        return;
+      }
+    }
+
     final int? activeEndMs = _state.endTimeEpochMs;
     if (activeEndMs != null &&
         snapshot.lastHandledEndTimeMs == activeEndMs) {
@@ -325,6 +349,10 @@ class RestTimerController extends ChangeNotifier {
       final int remainingMs = effectiveEndMs - nowMs;
       if (remainingMs > 0) {
         final int remainingSeconds = math.max(1, (remainingMs / 1000).ceil());
+        if (nativeSnapshot.scheduledEndTimeMs == effectiveEndMs) {
+          await _prefsService.setEndTimeEpochMs(effectiveEndMs);
+          if (_disposed) return;
+        }
         _updateState(
           _state.copyWith(
             initialSeconds: defaultSeconds,
@@ -360,6 +388,7 @@ class RestTimerController extends ChangeNotifier {
       if ((nowMs - effectiveEndMs) <= _staleThresholdMs) {
         final completed = await _platformService.completeTimerNow(
           endTimeEpochMs: effectiveEndMs,
+          durationSeconds: defaultSeconds,
           showNotification: notificationsEnabled,
           messages: _messages,
         );
@@ -424,6 +453,7 @@ class RestTimerController extends ChangeNotifier {
 
     await _platformService.scheduleAlarm(
       endTimeEpochMs: endMs,
+      durationSeconds: _state.initialSeconds,
       showNotification: showNotification,
       messages: _messages,
     );
@@ -476,6 +506,7 @@ class RestTimerController extends ChangeNotifier {
     final RestTimerNativeSnapshot completed =
         await _platformService.completeTimerNow(
       endTimeEpochMs: targetEndMs,
+      durationSeconds: _state.initialSeconds,
       showNotification: showNotification,
       messages: _messages,
     );

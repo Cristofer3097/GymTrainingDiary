@@ -13,7 +13,10 @@ import 'widgets/exercise_log_table.dart';
 
 
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({Key? key}) : super(key: key);
+  final bool showBottomNavBar;
+
+  const CalendarScreen({Key? key, this.showBottomNavBar = true})
+      : super(key: key);
 
   @override
   _CalendarScreenState createState() => _CalendarScreenState();
@@ -100,13 +103,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
     // 3. Navegar a TrainingScreen en modo edición
     final result = await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => TrainingScreen(
+      AppBottomNavBar.buildInstantRoute<dynamic>(
+        TrainingScreen(
           sessionToEdit: session,
           initialExercises: reconstructedExercises,
           templateName: sessionTitle,
         ),
-        settings: const RouteSettings(name: 'TrainingScreen'),
+        name: 'TrainingScreen',
       ),
     );
 
@@ -158,7 +161,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
       appBar: AppBar(
         title: Text(l10n.calendar_title),
       ),
-      bottomNavigationBar: AppBottomNavBar(activeRoute: l10n.calendar),
+      bottomNavigationBar: widget.showBottomNavBar
+          ? AppBottomNavBar(activeRoute: l10n.calendar)
+          : null,
 
       body: Column(
         children: [
