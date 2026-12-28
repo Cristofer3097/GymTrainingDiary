@@ -16,7 +16,7 @@ import 'package:reorderable_grid_view/reorderable_grid_view.dart';
 //colores principales
 const Color amarilloPrincipal = Color(0xFFFFC107); // Un tono de amarillo vibrante (Ámbar)
 const Color fondoOscuro = Color(0xFF121212); // Un gris muy oscuro, casi negro para el fondo
-const Color colorAppBar = Color(0xFF000000); // Negro para la AppBar
+const Color colorAppBar = Color(0xFF2A2003); // Amarillo muy oscuro para la AppBar
 const Color negroBoton = Color(0xFF121212); //Colors.black; // Fondo de los botones principales
 const Color grisContenedor = Color(0xFF1E1E1E); // Un gris oscuro para tarjetas y diálogos
 const Color grisTextField = Color(0xFF2C2C2C); // Un gris para el fondo de campos de texto
@@ -116,10 +116,13 @@ class MyAppState extends State<MyApp> {
           error: Colors.redAccent,
           onError: Colors.white,
         ),
-        appBarTheme: AppBarTheme(
+        appBarTheme: const AppBarTheme(
           backgroundColor: colorAppBar,
           foregroundColor: Colors.white, // Color para el título e iconos en la AppBar
           elevation: 0, // La AppBar en la imagen no tiene sombra
+          scrolledUnderElevation: 0,
+          surfaceTintColor: Colors.transparent,
+          centerTitle: true,
           titleTextStyle: TextStyle(
             color: Colors.white,
             fontSize: 20,
@@ -332,10 +335,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        //title: const Text('Gym Diary'), // Título de la AppBar
+        automaticallyImplyLeading: false,
         title: Text(l10n.appTitle),
-        centerTitle: true, //
-
+        centerTitle: true,
       ),
       bottomNavigationBar: widget.showBottomNavBar
           ? AppBottomNavBar(activeRoute: l10n.diary)

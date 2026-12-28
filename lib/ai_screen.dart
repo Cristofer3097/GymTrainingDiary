@@ -254,7 +254,10 @@ $userMessage
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.ai_title)
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        centerTitle: true,
+        title: Text(l10n.ai_title),
       ),
       bottomNavigationBar: widget.showBottomNavBar
           ? AppBottomNavBar(activeRoute: l10n.ai_title)

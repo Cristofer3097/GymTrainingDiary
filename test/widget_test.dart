@@ -204,4 +204,134 @@ void main() {
       expect(tester.getRect(find.byType(AppBottomNavBar)), homeNavRect);
     },
   );
+
+  testWidgets(
+    'AppBars use uniform dark yellow background, centered titles, and back button only on TrainingScreen',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({'user_preferred_language': 'es'});
+      addTearDown(() => TrainingScreen.isTrainingInProgress = false);
+
+      await tester.pumpWidget(
+        MyApp(
+          loadTemplates: () async => [],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Theme checks: dark yellow colorAppBar without M3 scroll tint changes.
+      final theme = Theme.of(tester.element(find.byType(HomeScreen)));
+      expect(theme.appBarTheme.backgroundColor, colorAppBar);
+      expect(theme.appBarTheme.scrolledUnderElevation, 0);
+      expect(theme.appBarTheme.surfaceTintColor, Colors.transparent);
+      expect(theme.appBarTheme.centerTitle, true);
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(find.byType(BackButton), findsNothing);
+
+      // Open TrainingScreen -> back button MUST be visible.
+      await tester.tap(find.text('Iniciar Entrenamiento'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TrainingScreen), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+
+      // Navigate to Tips y Extras while training -> NO back arrow should appear.
+      await tester.tap(find.text('Tips y Extras'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(find.byType(BackButton), findsNothing);
+      expect(tester.widget<AppBar>(find.byType(AppBar)).centerTitle, true);
+
+      // Navigate to Configuración while training -> NO back arrow should appear.
+      await tester.tap(find.text('Configuración'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(find.byType(BackButton), findsNothing);
+      expect(tester.widget<AppBar>(find.byType(AppBar)).centerTitle, true);
+
+      // Return to TrainingScreen and close it cleanly so periodic timer disposes.
+      await tester.tap(find.text('Entrenamiento'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'ExerciseOverlay places add exercise button at top-right and close button at bottom',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('es'),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () {
+                  showDialog<void>(
+                    context: context,
+                    builder: (_) => Dialog(
+                      child: ExerciseOverlay(
+                        getAvailableExercises: () async => const [],
+                        availableExercises: const [
+                          {
+                            'id': 1,
+                            'name': 'Bench Press',
+                            'category': 'Chest',
+                            'muscle_group': 'Chest',
+                            'is_predefined': 1,
+                            'original_id': 0,
+                            'isManual': false,
+                          },
+                        ],
+                        selectedExercisesForCheckboxes: const [],
+                        onExerciseChecked: (_) {},
+                        onExerciseUnchecked: (_) {},
+                        onNewExercise: (_) {},
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Open Modal'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open Modal'));
+      await tester.pumpAndSettle();
+
+      final addButtonFinder = find.byIcon(Icons.add);
+      final closeButtonFinder = find.text('Cerrar');
+
+      expect(addButtonFinder, findsOneWidget);
+      expect(closeButtonFinder, findsOneWidget);
+      expect(
+        tester.getTopLeft(addButtonFinder).dy <
+            tester.getTopLeft(closeButtonFinder).dy,
+        isTrue,
+      );
+
+      // Tap top-right + button -> opens NewExerciseDialog.
+      await tester.tap(addButtonFinder);
+      await tester.pumpAndSettle();
+      expect(find.byType(NewExerciseDialog), findsOneWidget);
+
+      // Close NewExerciseDialog, then close ExerciseOverlay via bottom button.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NewExerciseDialog),
+          matching: find.byIcon(Icons.close),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(NewExerciseDialog), findsNothing);
+
+      await tester.tap(closeButtonFinder);
+      await tester.pumpAndSettle();
+      expect(find.byType(ExerciseOverlay), findsNothing);
+    },
+  );
 }

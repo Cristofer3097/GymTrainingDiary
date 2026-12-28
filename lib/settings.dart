@@ -481,6 +481,8 @@ class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        centerTitle: true,
         title: Text(l10n.settings_title),
       ),
       bottomNavigationBar: widget.showBottomNavBar

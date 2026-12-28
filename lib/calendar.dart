@@ -159,6 +159,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        centerTitle: true,
         title: Text(l10n.calendar_title),
       ),
       bottomNavigationBar: widget.showBottomNavBar

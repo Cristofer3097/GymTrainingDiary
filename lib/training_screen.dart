@@ -1139,6 +1139,28 @@ class _ExerciseOverlayState extends State<ExerciseOverlay> {
     }
   }
 
+  Future<void> _openNewExerciseDialog() async {
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => NewExerciseDialog(
+        onExerciseCreated: (newExerciseData) {
+          setState(() {
+            exercises.add(newExerciseData);
+            exercises.sort((a, b) {
+              final nameA = a['name']?.toString().toLowerCase() ?? '';
+              final nameB = b['name']?.toString().toLowerCase() ?? '';
+              return nameA.compareTo(nameB);
+            });
+          });
+
+          widget.onNewExercise(newExerciseData);
+          widget.onExerciseChecked(newExerciseData);
+        },
+      ),
+    );
+  }
+
   void _handleUncheck(Map<String, dynamic> exerciseToUncheck) {
     final l10n = AppLocalizations.of(context)!;
 
@@ -1298,11 +1320,11 @@ class _ExerciseOverlayState extends State<ExerciseOverlay> {
               ),
               child: IconButton(
                 icon: Icon(
-                  Icons.close,
+                  Icons.add,
                   color: Theme.of(context).primaryColor,
                 ),
-                tooltip: l10n.cancel,
-                onPressed: () => Navigator.pop(context),
+                tooltip: l10n.training_new_exercise,
+                onPressed: _openNewExerciseDialog,
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.all(8),
                 constraints: BoxConstraints.tightFor(width: 40, height: 40),
@@ -1510,31 +1532,12 @@ class _ExerciseOverlayState extends State<ExerciseOverlay> {
           Padding(
               padding: const EdgeInsets.only(top: 12.0),
               child: ElevatedButton.icon(
-                icon: Icon(Icons.add_circle_outline),
-                label: Text(l10n.training_new_exercise),
-                style:
-                ElevatedButton.styleFrom(minimumSize: Size(double.infinity, 44)),
-                onPressed: () async {
-                  await showDialog(
-                      context: context,
-                      barrierDismissible: false,
-                      builder: (dialogCtx) => NewExerciseDialog(
-                        onExerciseCreated: (newExerciseData) {
-                          setState(() {
-                            exercises.add(newExerciseData);
-                            exercises.sort((a, b) {
-                              final nameA = a['name']?.toString().toLowerCase() ?? '';
-                              final nameB = b['name']?.toString().toLowerCase() ?? '';
-                              return nameA.compareTo(nameB);
-                            });
-                          });
-
-                          widget.onNewExercise(newExerciseData);
-                          widget.onExerciseChecked(newExerciseData);
-                        },
-                      ));
-
-                },
+                icon: const Icon(Icons.close),
+                label: Text(l10n.close),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 44),
+                ),
+                onPressed: () => Navigator.pop(context),
               )),
         ],
       ),

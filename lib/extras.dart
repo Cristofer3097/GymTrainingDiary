@@ -78,6 +78,8 @@ class TipsExtrasScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        centerTitle: true,
         title: Text(l10n.tipsAndExtras),
       ),
       bottomNavigationBar: showBottomNavBar
