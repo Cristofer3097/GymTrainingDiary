@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_themes.dart';
+
 /// Reusable section title supporting headline and uppercase label variants.
 class SectionTitle extends StatelessWidget {
   final String title;
@@ -24,7 +26,7 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final Color effectiveColor = color ?? theme.primaryColor;
+    final Color effectiveColor = color ?? AppThemes.accentTextColor(context);
     final TextStyle? style = uppercase
         ? theme.textTheme.labelLarge?.copyWith(
             color: effectiveColor,

@@ -93,18 +93,20 @@ class _CountdownTimerWidgetState extends State<CountdownTimerWidget>
     final int? selectedSeconds = await showDialog<int>(
       context: context,
       builder: (dialogContext) {
+        final dialogTheme = Theme.of(dialogContext);
         return AlertDialog(
-          backgroundColor: const Color(0xFF1E1E1E),
+          backgroundColor: dialogTheme.dialogTheme.backgroundColor ??
+              dialogTheme.colorScheme.surface,
           title: Text(
             l10n.timer_config,
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: dialogTheme.colorScheme.onSurface),
           ),
           content: SizedBox(
             height: 200,
             width: double.maxFinite,
             child: CupertinoTheme(
-              data: const CupertinoThemeData(
-                brightness: Brightness.dark,
+              data: CupertinoThemeData(
+                brightness: dialogTheme.brightness,
               ),
               child: CupertinoTimerPicker(
                 mode: CupertinoTimerPickerMode.ms,
@@ -122,13 +124,15 @@ class _CountdownTimerWidgetState extends State<CountdownTimerWidget>
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(
                 l10n.cancel,
-                style: const TextStyle(color: Colors.grey),
+                style: TextStyle(
+                  color: dialogTheme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(dialogContext).primaryColor,
-                foregroundColor: Colors.black,
+                backgroundColor: dialogTheme.primaryColor,
+                foregroundColor: dialogTheme.colorScheme.onPrimary,
               ),
               onPressed: () =>
                   Navigator.pop(dialogContext, tempDuration.inSeconds),

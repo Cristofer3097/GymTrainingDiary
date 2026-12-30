@@ -200,7 +200,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
             headerStyle: HeaderStyle(
                 formatButtonVisible: true,
                 titleCentered: true,
-                formatButtonShowsNext: false),
+                formatButtonShowsNext: false,
+                formatButtonDecoration: BoxDecoration(
+                  border: Border.all(color: Theme.of(context).primaryColor),
+                  borderRadius: BorderRadius.circular(12.0),
+                ),
+                formatButtonTextStyle: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontSize: 13,
+                ),
+            ),
             calendarStyle: CalendarStyle(
               todayDecoration: BoxDecoration(color: Theme.of(context).colorScheme.secondary.withOpacity(0.5),
                   shape: BoxShape.circle),
@@ -235,7 +244,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         ? l10n.calendar_no_sessions
                         : l10n.calendar_select,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, color: Colors.grey.shade600)),
+                    style: TextStyle(fontSize: 16, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ),
             )
                 : ListView.builder(
@@ -291,9 +300,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                     icon: Icon(
                                       Icons.edit_note,
                                       color: isTrainingActive
-                                          ? Colors.grey
-                                          : Theme.of(context)
-                                          .primaryColor,
+                                          ? Theme.of(context).disabledColor
+                                          : Theme.of(context).primaryColor,
                                     ),
                                     tooltip: buttonTooltip,
                                     visualDensity: VisualDensity.compact,
@@ -368,14 +376,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                   sessionTime,
                                   style: TextStyle(
                                     fontSize: 14,
-                                    color: Colors.grey.shade500,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                                 Text(
                                   DurationFormatter.formatOptionalSeconds(durationInSeconds),
                                   style: TextStyle(
                                     fontSize: 14,
-                                    color: Colors.grey.shade500,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                                     fontFamily: 'monospace',
                                   ),
                                 ),

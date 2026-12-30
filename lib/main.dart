@@ -12,26 +12,34 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'widgets/app_bottom_nav_bar.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:reorderable_grid_view/reorderable_grid_view.dart';
+import 'controllers/theme_controller.dart';
+import 'theme/app_themes.dart';
 
 //colores principales
-const Color amarilloPrincipal = Color(0xFFFFC107); // Un tono de amarillo vibrante (Ámbar)
-const Color fondoOscuro = Color(0xFF121212); // Un gris muy oscuro, casi negro para el fondo
-const Color colorAppBar = Color(0xFF2A2003); // Amarillo muy oscuro para la AppBar
-const Color negroBoton = Color(0xFF121212); //Colors.black; // Fondo de los botones principales
-const Color grisContenedor = Color(0xFF1E1E1E); // Un gris oscuro para tarjetas y diálogos
-const Color grisTextField = Color(0xFF2C2C2C); // Un gris para el fondo de campos de texto
+const Color amarilloPrincipal = AppThemes.amarilloPrincipal;
+const Color fondoOscuro = AppThemes.fondoOscuro;
+const Color colorAppBar = AppThemes.colorAppBarOscuro;
+const Color negroBoton = AppThemes.negroBoton;
+const Color grisContenedor = AppThemes.grisContenedor;
+const Color grisTextField = AppThemes.grisTextField;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized(); // Asegurar que los bindings estén inicializados
   await dotenv.load(fileName: ".env");
   await initializeDateFormatting('es_ES', null); // Inicializar datos para español
+  await ThemeController.instance.initialize();
   runApp(const MyApp());
 }
 
 class MyApp extends StatefulWidget {
   final Future<List<Map<String, dynamic>>> Function()? loadTemplates;
+  final ThemeController? themeController;
 
-  const MyApp({super.key, this.loadTemplates});
+  const MyApp({
+    super.key,
+    this.loadTemplates,
+    this.themeController,
+  });
 
   @override
   State<MyApp> createState() => MyAppState();
@@ -40,10 +48,13 @@ class MyApp extends StatefulWidget {
 class MyAppState extends State<MyApp> {
   Locale _locale = const Locale('en');
   static const String _kLanguagePreferenceKey = 'user_preferred_language';
+  late final ThemeController _themeController;
 
   @override
   void initState() {
     super.initState();
+    _themeController = widget.themeController ?? ThemeController.instance;
+    _themeController.initialize();
     _loadLocale();
   }
 
@@ -96,117 +107,26 @@ class MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-        onGenerateTitle: (BuildContext context) {
-        return AppLocalizations.of(context)?.appTitle ?? 'Gym Diary';
-        },
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: fondoOscuro,
-        primaryColor: amarilloPrincipal, // Color primario para acentos
-        colorScheme: ColorScheme.dark(
-          primary: amarilloPrincipal,
-          secondary: amarilloPrincipal, // Usado para elementos como el color del cursor, etc.
-          surface: grisContenedor, // Color de superficie para Cards, Dialogs
-          onPrimary: negroBoton, // Color del texto/iconos sobre el color primario
-          onSecondary: negroBoton,
-          onSurface: Colors.white, // Color del texto/iconos sobre el color de superficie
-          background: fondoOscuro,
-          onBackground: Colors.white,
-          error: Colors.redAccent,
-          onError: Colors.white,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: colorAppBar,
-          foregroundColor: Colors.white, // Color para el título e iconos en la AppBar
-          elevation: 0, // La AppBar en la imagen no tiene sombra
-          scrolledUnderElevation: 0,
-          surfaceTintColor: Colors.transparent,
-          centerTitle: true,
-          titleTextStyle: TextStyle(
-            color: Colors.white,
-            fontSize: 20,
-            fontWeight: FontWeight.bold, // El título "Post" en la imagen se ve en negrita
+    return ListenableBuilder(
+      listenable: _themeController,
+      builder: (context, _) {
+        return MaterialApp(
+          onGenerateTitle: (BuildContext context) {
+            return AppLocalizations.of(context)?.appTitle ?? 'Gym Diary';
+          },
+          theme: AppThemes.lightTheme,
+          darkTheme: AppThemes.darkTheme,
+          themeMode: _themeController.themeMode,
+          localizationsDelegates: AppLocalizations.localizationsDelegates, // Usar el generado
+          supportedLocales: AppLocalizations.supportedLocales,       // Usar el generado
+          locale: _locale, // El locale actual del estado
+          home: MainNavigationShell(
+            onLocaleChange: setLocale,
+            loadTemplates: widget.loadTemplates,
+            themeController: _themeController,
           ),
-          iconTheme: IconThemeData(color: Colors.white), // Para iconos como la flecha de retroceso
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: negroBoton, // Fondo negro para los botones
-            foregroundColor: amarilloPrincipal, // Texto e iconos en amarillo
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14), // Padding generoso
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8.0), // Esquinas redondeadas
-              side: BorderSide(color: amarilloPrincipal, width: 1.5), // Borde amarillo
-            ),
-            textStyle: TextStyle(
-              fontWeight: FontWeight.w500, // Un peso de fuente medio para los botones
-              fontSize: 15,
-            ),
-          ),
-        ),
-        textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(
-            foregroundColor: amarilloPrincipal, // Texto amarillo para TextButtons
-            textStyle: TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ),
-        cardTheme: CardTheme(
-          color: grisContenedor, // Color de fondo para las Cards
-          elevation: 1, // Una elevación sutil
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
-          margin: EdgeInsets.symmetric(vertical: 6.0, horizontal: 4.0),
-        ),
-        dialogTheme: DialogTheme(
-          backgroundColor: grisContenedor, // Fondo oscuro para diálogos
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-          titleTextStyle: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold),
-          contentTextStyle: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 15),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: grisTextField, // Fondo oscuro para campos de texto
-          hintStyle: TextStyle(color: Colors.grey[500]),
-          labelStyle: TextStyle(color: amarilloPrincipal.withOpacity(0.9)),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8.0),
-            borderSide: BorderSide.none, // Sin borde por defecto cuando está relleno
-          ),
-          enabledBorder: OutlineInputBorder( // Borde cuando el campo no está enfocado pero está habilitado
-            borderRadius: BorderRadius.circular(8.0),
-            borderSide: BorderSide(color: Colors.grey[700]!, width: 0.5),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8.0),
-            borderSide: BorderSide(color: amarilloPrincipal, width: 1.5), // Borde amarillo cuando está enfocado
-          ),
-          prefixIconColor: Colors.grey[400], // Color para iconos de prefijo
-        ),
-        navigationBarTheme: NavigationBarThemeData( // <-- NUEVO: Estilo para la barra de navegación
-          backgroundColor: colorAppBar,
-          indicatorColor: amarilloPrincipal,
-          labelTextStyle: MaterialStateProperty.resolveWith((states) {
-            if (states.contains(MaterialState.selected)) {
-              return const TextStyle(color: amarilloPrincipal, fontSize: 12, fontWeight: FontWeight.w500);
-            }
-            return TextStyle(color: Colors.grey[400], fontSize: 12);
-          }),
-          iconTheme: MaterialStateProperty.resolveWith((states) {
-            if (states.contains(MaterialState.selected)) {
-              return const IconThemeData(color: negroBoton);
-            }
-            return IconThemeData(color: Colors.grey[400]);
-          }),
-        ),
-      ),
-      localizationsDelegates: AppLocalizations.localizationsDelegates, // Usar el generado
-      supportedLocales: AppLocalizations.supportedLocales,       // Usar el generado
-      locale: _locale, // El locale actual del estado
-      home: MainNavigationShell(
-        onLocaleChange: setLocale,
-        loadTemplates: widget.loadTemplates,
-      ),
-
+        );
+      },
     );
   }
 }
@@ -215,11 +135,13 @@ class MyAppState extends State<MyApp> {
 class MainNavigationShell extends StatefulWidget {
   final void Function(Locale) onLocaleChange;
   final Future<List<Map<String, dynamic>>> Function()? loadTemplates;
+  final ThemeController? themeController;
 
   const MainNavigationShell({
     super.key,
     required this.onLocaleChange,
     this.loadTemplates,
+    this.themeController,
   });
 
   @override
@@ -255,6 +177,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       case AppNavTab.settings:
         return Settings(
           onLocaleChange: widget.onLocaleChange,
+          themeController: widget.themeController,
           showBottomNavBar: false,
           onImportCompleted: () {
             setState(() {
@@ -373,8 +296,11 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Container(
           padding: const EdgeInsets.all(12.0), // Padding interno para el contenido
           decoration: BoxDecoration(
-            color: grisContenedor, // Color de fondo gris
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(10.0), // Bordes redondeados como las cards
+            border: Theme.of(context).brightness == Brightness.light
+                ? Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5))
+                : null,
           ),
     child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -384,7 +310,7 @@ class _HomeScreenState extends State<HomeScreen> {
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
-                color: Colors.white.withOpacity(0.9),
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.9),
               ), //
               textAlign: TextAlign.center,
             ),
@@ -395,7 +321,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Text(
                   l10n.noTemplatesSaved,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[500], fontSize: 15),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 15),
                 ))
                 : ReorderableGridView.builder(
                 padding: const EdgeInsets.fromLTRB(4, 4, 4, 100),
@@ -589,9 +515,9 @@ class _TemplatePreviewDialogState extends State<TemplatePreviewDialog> {
         ),
         ElevatedButton( // Botón de Borrar
           style: Theme.of(context).elevatedButtonTheme.style?.copyWith( // Hereda del tema pero cambia colores
-            backgroundColor: MaterialStateProperty.all(Colors.red.shade700),
-            foregroundColor: MaterialStateProperty.all(Colors.white),
-            side: MaterialStateProperty.all(BorderSide(color: amarilloPrincipal, width: 1.5)), // Mantiene borde amarillo
+            backgroundColor: WidgetStateProperty.all(Colors.red.shade700),
+            foregroundColor: WidgetStateProperty.all(Colors.white),
+            side: WidgetStateProperty.all(BorderSide(color: Theme.of(context).primaryColor, width: 1.5)),
           ),
           child: Text(l10n.deleteButton), //
           onPressed: () async { //
@@ -660,9 +586,9 @@ class ConfirmDeleteDialog extends StatelessWidget {
         ),
         ElevatedButton( // Botón de confirmación de borrado
           style: Theme.of(context).elevatedButtonTheme.style?.copyWith( // Hereda del tema pero cambia colores
-            backgroundColor: MaterialStateProperty.all(Theme.of(context).colorScheme.error), // Usa el color de error del tema
-            foregroundColor: MaterialStateProperty.all(Theme.of(context).colorScheme.onError),
-            side: MaterialStateProperty.all(BorderSide(color: amarilloPrincipal, width: 1.5)), // Mantiene borde amarillo
+            backgroundColor: WidgetStateProperty.all(Theme.of(context).colorScheme.error), // Usa el color de error del tema
+            foregroundColor: WidgetStateProperty.all(Theme.of(context).colorScheme.onError),
+            side: WidgetStateProperty.all(BorderSide(color: Theme.of(context).primaryColor, width: 1.5)),
           ),
           child: Text(l10n.deleteButton), //
           onPressed: () async { //

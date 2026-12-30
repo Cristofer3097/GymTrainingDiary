@@ -790,7 +790,10 @@ class _TrainingScreenState extends State<TrainingScreen> {
             child: const Text("No"),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.training_quit_confirm),
           ),
@@ -1291,7 +1294,7 @@ class _ExerciseOverlayState extends State<ExerciseOverlay> {
                       : IconButton(
                     icon: Icon(
                       Icons.clear,
-                      color: Colors.white54,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       size: 20,
                     ),
                     tooltip: "Borrar",
@@ -1316,7 +1319,9 @@ class _ExerciseOverlayState extends State<ExerciseOverlay> {
                   color: Theme.of(context).primaryColor,
                   width: 1,
                 ),
-                color: Colors.black12,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.black12
+                    : Theme.of(context).colorScheme.surface,
               ),
               child: IconButton(
                 icon: Icon(
@@ -1408,7 +1413,10 @@ class _ExerciseOverlayState extends State<ExerciseOverlay> {
                                                 ctx, false),
                                         child: Text(l10n.cancel)),
                                     ElevatedButton( // Destacar acción de borrado
-                                        style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.red,
+                                          foregroundColor: Colors.white,
+                                        ),
                                         onPressed: () =>
                                             Navigator.pop(
                                                 ctx, true),
@@ -2415,7 +2423,10 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
           show: true,
           drawVerticalLine: false,
           horizontalInterval: intervalY,
-          getDrawingHorizontalLine: (value) => FlLine(color: Colors.white10, strokeWidth: 1),
+          getDrawingHorizontalLine: (value) => FlLine(
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
+            strokeWidth: 1,
+          ),
         ),
         titlesData: FlTitlesData(
           show: true,
@@ -2483,7 +2494,7 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
                   radius: 4,
                   color: Theme.of(context).primaryColor,
                   strokeWidth: 1,
-                  strokeColor: Colors.black,
+                  strokeColor: Theme.of(context).colorScheme.surface,
                 );
               },
             ),
@@ -2571,9 +2582,10 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
           mainAxisSize: MainAxisSize.min,
           children: [
             Stack(alignment: Alignment.centerRight, children: [
-              TabBar(controller: _tabController, labelColor: Theme
-                  .of(context)
-                  .primaryColor, unselectedLabelColor: Colors.grey,
+              TabBar(
+                controller: _tabController,
+                labelColor: Theme.of(context).primaryColor,
+                unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
                 tabs: [
                   Tab(text: l10n.training_current),
                   Tab(text: l10n.training_history),
@@ -2621,14 +2633,14 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
     BorderSide seriesEnabledBorderSide = isAdvisoryWarningActive
         ? BorderSide(color: theme.colorScheme.error, width: 1.0) // Borde rojo si advertencia activa
         : inputDecorationTheme.enabledBorder?.borderSide ??
-        BorderSide(color: Colors.grey[700]!, width: 0.5);
+        BorderSide(color: theme.colorScheme.outline, width: 0.5);
 
     // BorderSide para el campo de Series cuando está enfocado
     BorderSide seriesFocusedBorderSide = isAdvisoryWarningActive
         ? BorderSide(color: theme.colorScheme.error, width: 2.0) // Borde rojo más grueso si advertencia activa
         : inputDecorationTheme.focusedBorder?.borderSide ?? BorderSide(
-        color: const Color(0xFFFFC107),
-        width: 1.5); // Amarillo (amarilloPrincipal)
+        color: theme.primaryColor,
+        width: 1.5);
     final l10n = AppLocalizations.of(context)!;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
@@ -2885,7 +2897,7 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
                     formattedDate,
                     style: TextStyle(
                       fontSize: 13,
-                      color: Colors.grey[400],
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontStyle: FontStyle.italic,
                     ),
                   );
@@ -2952,9 +2964,9 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
     // Estilos para los botones de alternancia
     final activeButtonStyle = ElevatedButton.styleFrom(
       backgroundColor: theme.primaryColor,
-      foregroundColor: Colors.black,
+      foregroundColor: theme.colorScheme.onPrimary,
       disabledBackgroundColor: theme.primaryColor,
-      disabledForegroundColor: Colors.black,
+      disabledForegroundColor: theme.colorScheme.onPrimary,
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       textStyle: const TextStyle(fontWeight: FontWeight.bold),
@@ -2962,8 +2974,8 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
 
     final inactiveButtonStyle = OutlinedButton.styleFrom(
       backgroundColor: Colors.transparent,
-      foregroundColor: Colors.grey,
-      side: const BorderSide(color: Colors.grey, width: 1),
+      foregroundColor: theme.colorScheme.onSurfaceVariant,
+      side: BorderSide(color: theme.colorScheme.outline, width: 1),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     );
 
@@ -3057,9 +3069,9 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.center, // Alineación vertical perfecta
                           children: [
-                            Text(formattedDate, style: const TextStyle(
+                            Text(formattedDate, style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                                color: theme.colorScheme.onSurface,
                                 fontSize: 15)),
                             // --- NUEVO DISEÑO DEL BOTÓN: MÁS COMPACTO, MISMO TAMAÑO DE ICONO ---
                             Container(
@@ -3183,7 +3195,7 @@ class _ExerciseDataDialogState extends State<ExerciseDataDialog>
                       ?.copyWith(
                       height: 1.4,
                       fontWeight: FontWeight.w500,
-                      color: Colors.white
+                      color: Theme.of(context).colorScheme.onSurface
                   ),
                 ),
               ),

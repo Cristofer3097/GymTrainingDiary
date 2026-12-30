@@ -7,11 +7,13 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'controllers/rest_timer_controller.dart';
+import 'controllers/theme_controller.dart';
 import 'database/database_helper.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:archive/archive_io.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'theme/app_themes.dart';
 import 'widgets/app_bottom_nav_bar.dart';
 import 'widgets/section_title.dart';
 
@@ -20,6 +22,7 @@ const String kUnitPreferenceKey = 'preferred_weight_unit';
 class Settings extends StatefulWidget {
   final void Function(Locale) onLocaleChange;
   final RestTimerController? timerController;
+  final ThemeController? themeController;
   final bool showBottomNavBar;
   final VoidCallback? onImportCompleted;
 
@@ -27,6 +30,7 @@ class Settings extends StatefulWidget {
     Key? key,
     required this.onLocaleChange,
     this.timerController,
+    this.themeController,
     this.showBottomNavBar = true,
     this.onImportCompleted,
   }) : super(key: key);
@@ -48,6 +52,39 @@ class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
 
   RestTimerController get _timerController =>
       widget.timerController ?? RestTimerController.instance;
+
+  ThemeController get _themeController =>
+      widget.themeController ?? ThemeController.instance;
+
+  WidgetStateProperty<Color?> _switchThumbColor(bool isLight) {
+    return WidgetStateProperty.resolveWith<Color?>((states) {
+      if (states.contains(WidgetState.selected)) {
+        return isLight ? Colors.white : _switchActiveThumbLight;
+      }
+      return null;
+    });
+  }
+
+  WidgetStateProperty<Color?> _switchTrackColor(bool isLight) {
+    return WidgetStateProperty.resolveWith<Color?>((states) {
+      if (states.contains(WidgetState.selected)) {
+        return isLight ? AppThemes.naranjaPrincipal : _switchActiveTrackYellow;
+      }
+      return null;
+    });
+  }
+
+  WidgetStateProperty<Icon?> _switchThumbIcon(bool isLight) {
+    return WidgetStateProperty.resolveWith<Icon?>((states) {
+      if (states.contains(WidgetState.selected)) {
+        return Icon(
+          Icons.check,
+          color: isLight ? AppThemes.naranjaTexto : _switchActiveCheckIcon,
+        );
+      }
+      return null;
+    });
+  }
 
   @override
   void initState() {
@@ -340,7 +377,10 @@ class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
               onPressed: () => Navigator.pop(context, true),
               child: Text(l10n.settings_import_confirm),
             )
@@ -521,7 +561,7 @@ class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
               trailing: Text(
                 _preferredUnit.toUpperCase(),
                 style: TextStyle(
-                    color: Theme.of(context).primaryColor,
+                    color: AppThemes.accentTextColor(context),
                     fontWeight: FontWeight.bold,
                     fontSize: 16
                 ),
@@ -529,34 +569,47 @@ class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
               onTap: _showUnitSelectionDialog,
             ),
           ),
+          ListenableBuilder(
+            listenable: _themeController,
+            builder: (context, _) {
+              final bool isLightTheme =
+                  Theme.of(context).brightness == Brightness.light;
+              return Card(
+                child: SwitchListTile(
+                  key: const ValueKey('settings_light_mode_switch'),
+                  secondary: Icon(
+                    _themeController.isLightMode
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                  ),
+                  title: Text(l10n.settings_light_mode),
+                  subtitle: Text(l10n.settings_light_mode_subtitle),
+                  value: _themeController.isLightMode,
+                  onChanged: _themeController.setLightMode,
+                  thumbColor: _switchThumbColor(isLightTheme),
+                  trackColor: _switchTrackColor(isLightTheme),
+                  thumbIcon: _switchThumbIcon(isLightTheme),
+                ),
+              );
+            },
+          ),
           Card(
             child: SwitchListTile(
+              key: const ValueKey('settings_notifications_switch'),
               secondary: const Icon(Icons.notifications_active_outlined),
               title: Text(l10n.settings_notifications_preference),
               subtitle: Text(l10n.settings_notifications_preference_subtitle),
               value: _notificationsEnabled,
               onChanged: _onNotificationsToggled,
-              thumbColor: WidgetStateProperty.resolveWith<Color?>((states) {
-                if (states.contains(WidgetState.selected)) {
-                  return _switchActiveThumbLight;
-                }
-                return null;
-              }),
-              trackColor: WidgetStateProperty.resolveWith<Color?>((states) {
-                if (states.contains(WidgetState.selected)) {
-                  return _switchActiveTrackYellow;
-                }
-                return null;
-              }),
-              thumbIcon: WidgetStateProperty.resolveWith<Icon?>((states) {
-                if (states.contains(WidgetState.selected)) {
-                  return const Icon(
-                    Icons.check,
-                    color: _switchActiveCheckIcon,
-                  );
-                }
-                return null;
-              }),
+              thumbColor: _switchThumbColor(
+                Theme.of(context).brightness == Brightness.light,
+              ),
+              trackColor: _switchTrackColor(
+                Theme.of(context).brightness == Brightness.light,
+              ),
+              thumbIcon: _switchThumbIcon(
+                Theme.of(context).brightness == Brightness.light,
+              ),
             ),
           ),
           const Divider(height: 24),
@@ -580,7 +633,7 @@ class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
           const SizedBox(height: 140),
           Center(
             child: Text("Version 1.0.1",
-              style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey[500]),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
         ],

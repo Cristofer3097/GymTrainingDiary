@@ -121,6 +121,7 @@ class _RMCalculatorDialogState extends State<RMCalculatorDialog> {
   }
 
   Widget _buildRMCell(String rmLabel, String value, Color primaryColor) {
+    final theme = Theme.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -129,7 +130,7 @@ class _RMCalculatorDialogState extends State<RMCalculatorDialog> {
         Text(
           rmLabel,
           style: TextStyle(
-            color: primaryColor, // Amarillo
+            color: primaryColor,
             fontWeight: FontWeight.bold,
             fontSize: 13,
           ),
@@ -137,17 +138,17 @@ class _RMCalculatorDialogState extends State<RMCalculatorDialog> {
         const SizedBox(height: 2),
         Text(
           _calculated1RM != null ? value : '-',
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 22, // Tamaño grande para el valor
-            color: Colors.white,
+            color: theme.colorScheme.onSurface,
           ),
         ),
         Text(
           _selectedUnit,
           style: TextStyle(
             fontSize: 11,
-            color: Colors.grey[400],
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ],
@@ -157,7 +158,9 @@ class _RMCalculatorDialogState extends State<RMCalculatorDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final Color amarilloPrincipal = theme.primaryColor; // Usar el color primario del tema
+    final Color amarilloPrincipal = theme.brightness == Brightness.dark
+        ? theme.primaryColor
+        : theme.colorScheme.primary;
     final l10n = AppLocalizations.of(context)!;
 
     return AlertDialog(
@@ -176,7 +179,7 @@ class _RMCalculatorDialogState extends State<RMCalculatorDialog> {
                   style: TextStyle(
                     fontSize: 13,
                     fontStyle: FontStyle.italic,
-                    color: Colors.grey[500], // Un color sutil para la advertencia
+                    color: theme.colorScheme.onSurfaceVariant, // Un color sutil para la advertencia
                   ),
                   textAlign: TextAlign.center,
                 ),

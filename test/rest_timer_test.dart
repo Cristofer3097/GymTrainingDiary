@@ -9,6 +9,7 @@ import 'package:gym/services/notification_permission_service.dart';
 import 'package:gym/services/rest_timer_platform_service.dart';
 import 'package:gym/services/timer_preferences_service.dart';
 import 'package:gym/settings.dart';
+import 'package:gym/theme/app_themes.dart';
 import 'package:gym/training_screen.dart';
 import 'package:gym/widgets/timer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -475,6 +476,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppThemes.darkTheme,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('es'),
@@ -495,7 +497,10 @@ void main() {
       );
       expect(l10n.timer_restart_action, 'Reiniciar');
 
-      final switchFinder = find.byType(SwitchListTile);
+      final switchFinder = find.widgetWithText(
+        SwitchListTile,
+        l10n.settings_notifications_preference,
+      );
       expect(switchFinder, findsOneWidget);
       expect(tester.widget<SwitchListTile>(switchFinder).value, false);
 

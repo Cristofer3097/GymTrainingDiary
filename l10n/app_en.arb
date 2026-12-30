@@ -477,6 +477,8 @@
   "settings_notifications_permission_content": "To alert you when the timer finishes while using other apps, please enable notifications in app settings.",
   "settings_notifications_enabled_feedback": "Timer notifications enabled",
   "settings_notifications_disabled_feedback": "Timer notifications disabled",
+  "settings_light_mode": "Light mode",
+  "settings_light_mode_subtitle": "Use the light theme (white and orange)",
 
 
   "ai_title": "AI Chat",

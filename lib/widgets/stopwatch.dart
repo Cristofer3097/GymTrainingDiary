@@ -17,7 +17,7 @@ class StopwatchWidget extends StatelessWidget {
         DurationFormatter.formatHoursMinutesSeconds(elapsed),
         style: TextStyle(
           fontSize: 18,
-          color: Colors.grey[400],
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           fontFamily: 'monospace',
         ),
         textAlign: TextAlign.center,

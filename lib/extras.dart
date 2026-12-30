@@ -105,7 +105,7 @@ class TipsExtrasScreen extends StatelessWidget {
                           l10n.tips_rm, // Título
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                            color: theme.colorScheme.onSurface,
                           ),
                         ),
                         IconButton(
@@ -118,7 +118,7 @@ class TipsExtrasScreen extends StatelessWidget {
                     Text(
                       l10n.tips_rm_text,
                       style: theme.textTheme.bodyLarge?.copyWith(
-                        color: Colors.white.withOpacity(0.85),
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
                         height: 1.4,
                       ),
                     ),
@@ -168,7 +168,7 @@ class TipsExtrasScreen extends StatelessWidget {
                           l10n.tips_hypertrophy_title, // Título
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                            color: theme.colorScheme.onSurface,
                           ),
                         ),
                         IconButton(
@@ -181,7 +181,7 @@ class TipsExtrasScreen extends StatelessWidget {
                     Text( // La descripción no cambia
                       l10n.tips_hypertrophy_text,
                       style: theme.textTheme.bodyLarge?.copyWith(
-                        color: Colors.white.withOpacity(0.85),
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
                         height: 1.4,
                       ),
                     ),
@@ -235,7 +235,7 @@ class TipsExtrasScreen extends StatelessWidget {
             const SizedBox(height: 32),
             Center(
               child: Text(l10n.creatorCredit,
-                style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey[500]),
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ),
           ],
@@ -258,14 +258,14 @@ class TipsExtrasScreen extends StatelessWidget {
                 title,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
-                  color: Colors.white, // O theme.colorScheme.onSurface
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 content,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Colors.white.withOpacity(0.85), // O theme.colorScheme.onSurface.withOpacity(0.85)
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85),
                   height: 1.4,
                 ),
               ),

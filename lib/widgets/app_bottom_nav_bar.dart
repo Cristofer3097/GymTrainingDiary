@@ -46,8 +46,11 @@ class AppBottomNavBar extends StatelessWidget {
     required bool isActive,
     required VoidCallback onPressed,
   }) {
-    final Color color =
-        isActive ? Colors.white : Theme.of(context).primaryColor;
+    final theme = Theme.of(context);
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color color = isActive
+        ? (isDark ? Colors.white : theme.primaryColor)
+        : (isDark ? theme.primaryColor : theme.colorScheme.onSurfaceVariant);
 
     return Expanded(
       child: TextButton(
@@ -127,8 +130,13 @@ class AppBottomNavBar extends StatelessWidget {
     final bool isSettingsActive =
         activeTab == AppNavTab.settings || activeRoute == l10n.settings_title;
 
+    final theme = Theme.of(context);
+    final bool isDark = theme.brightness == Brightness.dark;
     return Material(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      color: isDark ? theme.scaffoldBackgroundColor : theme.colorScheme.surface,
+      shape: isDark
+          ? null
+          : Border(top: BorderSide(color: theme.dividerColor, width: 1)),
       child: SafeArea(
         top: false,
         child: SizedBox(

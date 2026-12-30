@@ -46,19 +46,23 @@ class ExerciseLogTable extends StatelessWidget {
 
     final Color headerBackground = _useCalendarStyle
         ? theme.colorScheme.onSurface.withValues(alpha: 0.08)
-        : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.2);
+        : theme.colorScheme.onSurface.withValues(alpha: 0.08);
 
     final TextStyle headerTextStyle = _useCalendarStyle
-        ? const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)
-        : const TextStyle(
-            color: Colors.white,
+        ? TextStyle(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.bold,
+            fontSize: 12.5,
+          )
+        : TextStyle(
+            color: theme.colorScheme.onSurface,
             fontWeight: FontWeight.bold,
             fontSize: 13,
           );
 
     final TextStyle cellTextStyle = _useCalendarStyle
-        ? const TextStyle(fontSize: 12.5)
-        : const TextStyle(color: Colors.white, fontSize: 13);
+        ? TextStyle(color: theme.colorScheme.onSurface, fontSize: 12.5)
+        : TextStyle(color: theme.colorScheme.onSurface, fontSize: 13);
 
     final EdgeInsets headerPadding = _useCalendarStyle
         ? const EdgeInsets.symmetric(vertical: 7.0, horizontal: 5.0)
@@ -164,12 +168,12 @@ class ExerciseLogTable extends StatelessWidget {
                   ? TextStyle(
                       fontSize: 11.5,
                       fontStyle: FontStyle.italic,
-                      color: Colors.grey.shade400,
+                      color: theme.colorScheme.onSurfaceVariant,
                     )
-                  : const TextStyle(
+                  : TextStyle(
                       fontSize: 12,
                       fontStyle: FontStyle.italic,
-                      color: Colors.white70,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                     ),
             ),
           ),

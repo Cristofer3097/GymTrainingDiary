@@ -476,6 +476,8 @@
   "settings_notifications_permission_content": "Para avisarte cuando termine el temporizador mientras usas otras apps, habilita las notificaciones en la configuración.",
   "settings_notifications_enabled_feedback": "Notificaciones del temporizador activadas",
   "settings_notifications_disabled_feedback": "Notificaciones del temporizador desactivadas",
+  "settings_light_mode": "Modo claro",
+  "settings_light_mode_subtitle": "Usar el tema claro (blanco y naranja)",
 
   "ai_title": "Chat AI",
   "ai_placeholder": "Pregúntale a GymGenie...",
