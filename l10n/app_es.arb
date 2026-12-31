@@ -477,7 +477,8 @@
   "settings_notifications_enabled_feedback": "Notificaciones del temporizador activadas",
   "settings_notifications_disabled_feedback": "Notificaciones del temporizador desactivadas",
   "settings_light_mode": "Modo claro",
-  "settings_light_mode_subtitle": "Usar el tema claro (blanco y naranja)",
+  "settings_dark_mode": "Modo oscuro",
+  "settings_light_mode_subtitle": "Cambia la apariencia de la aplicación",
 
   "ai_title": "Chat AI",
   "ai_placeholder": "Pregúntale a GymGenie...",

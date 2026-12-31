@@ -582,7 +582,11 @@ class _SettingsScreenState extends State<Settings> with WidgetsBindingObserver {
                         ? Icons.light_mode_outlined
                         : Icons.dark_mode_outlined,
                   ),
-                  title: Text(l10n.settings_light_mode),
+                  title: Text(
+                    _themeController.isLightMode
+                        ? l10n.settings_light_mode
+                        : l10n.settings_dark_mode,
+                  ),
                   subtitle: Text(l10n.settings_light_mode_subtitle),
                   value: _themeController.isLightMode,
                   onChanged: _themeController.setLightMode,

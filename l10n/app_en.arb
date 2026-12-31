@@ -478,7 +478,8 @@
   "settings_notifications_enabled_feedback": "Timer notifications enabled",
   "settings_notifications_disabled_feedback": "Timer notifications disabled",
   "settings_light_mode": "Light mode",
-  "settings_light_mode_subtitle": "Use the light theme (white and orange)",
+  "settings_dark_mode": "Dark mode",
+  "settings_light_mode_subtitle": "Change the application's appearance",
 
 
   "ai_title": "AI Chat",

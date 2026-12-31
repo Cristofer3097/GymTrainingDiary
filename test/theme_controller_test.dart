@@ -112,15 +112,21 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.widget<SwitchListTile>(lightSwitchFinder).value, false);
+      expect(find.text('Modo oscuro'), findsOneWidget);
+      expect(find.text('Modo claro'), findsNothing);
+      expect(find.text('Cambia la apariencia de la aplicación'), findsOneWidget);
 
       await tester.tap(lightSwitchFinder);
       await tester.pumpAndSettle();
 
-      // Verify Settings switch updated to orange light styling and MaterialApp is light.
+      // Verify Settings switch updated to orange light styling, dynamic title, and MaterialApp is light.
       final updatedLightSwitch = tester.widget<SwitchListTile>(
         lightSwitchFinder,
       );
       expect(updatedLightSwitch.value, true);
+      expect(find.text('Modo claro'), findsOneWidget);
+      expect(find.text('Modo oscuro'), findsNothing);
+      expect(find.text('Cambia la apariencia de la aplicación'), findsOneWidget);
       expect(
         updatedLightSwitch.trackColor?.resolve({WidgetState.selected}),
         AppThemes.naranjaPrincipal,
@@ -184,9 +190,11 @@ void main() {
       await tester.ensureVisible(lightSwitchFinder);
       await tester.pumpAndSettle();
       expect(tester.widget<SwitchListTile>(lightSwitchFinder).value, true);
+      expect(find.text('Modo claro'), findsOneWidget);
 
       await tester.tap(lightSwitchFinder);
       await tester.pumpAndSettle();
+      expect(find.text('Modo oscuro'), findsOneWidget);
 
       final controller3 = ThemeController();
       await controller3.initialize();
